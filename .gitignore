@@ -1,0 +1,15 @@
+node_modules/
+android/
+ios/
+dist/
+build/
+coverage/
+logs/
+temp/
+test-results/
+test-reports/
+test-coverage/
+test-coverage-report/
+test-coverage-report-report/
+test-coverage-report-report-report/
+*.apk
