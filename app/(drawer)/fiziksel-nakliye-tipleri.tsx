@@ -604,7 +604,7 @@ export default function FizikselNakliyeTipleri() {
           renderItem={({ item }) => (
             <Pressable
               onPress={() => openEdit(item)}
-              style={styles.card}
+              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
               accessibilityRole="button"
               accessibilityLabel={`Nakliye tipi ${item.code || item.id}`}>
               <View style={styles.cardTop}>
@@ -666,6 +666,14 @@ export default function FizikselNakliyeTipleri() {
                   </View>
                 </View>
               </View>
+              <Text style={styles.footerId}>#{item.id}</Text>
+              <View style={styles.cardFooter}>
+                <View style={styles.footerAction}>
+                  <MaterialIcons name="edit" size={14} color={PRIMARY} />
+                  <Text style={styles.footerActionText}>Düzenle</Text>
+                </View>
+                <MaterialIcons name="chevron-right" size={18} color={MUTED} />
+              </View>
             </Pressable>
           )}
           ListEmptyComponent={
@@ -696,6 +704,8 @@ export default function FizikselNakliyeTipleri() {
       <Modal
         visible={formOpen}
         animationType="slide"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         presentationStyle="pageSheet"
         onRequestClose={() => {
           if (pickerOpen != null) setPickerOpen(null);
@@ -819,10 +829,15 @@ export default function FizikselNakliyeTipleri() {
               />
               <View style={styles.pickerSheet}>
                 <View style={styles.pickerSheetHeader}>
-                  <Text style={styles.pickerSheetTitle}>{pickerTitle()}</Text>
-                  <Pressable onPress={() => setPickerOpen(null)} accessibilityRole="button">
-                    <MaterialIcons name="close" size={24} color={TEXT} />
+                  <Pressable
+                    onPress={() => setPickerOpen(null)}
+                    style={styles.pickerSheetBackBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Geri">
+                    <MaterialIcons name="arrow-back" size={22} color={TEXT} />
                   </Pressable>
+                  <Text style={styles.pickerSheetTitle}>{pickerTitle()}</Text>
+                  <View style={styles.pickerHeaderSpacer} />
                 </View>
                 <TextInput
                   value={pickerQuery}
@@ -904,6 +919,7 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
     padding: 14,
   },
+  cardPressed: { opacity: 0.92 },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -944,6 +960,18 @@ const styles = StyleSheet.create({
   badgeTextOk: { color: '#15803D' },
   badgeTextOff: { color: MUTED },
   updated: { marginTop: 8, fontSize: 11, fontWeight: '600', color: MUTED },
+  footerId: { marginTop: 10, color: MUTED, fontSize: 11, fontWeight: '700' },
+  cardFooter: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: BORDER,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  footerAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  footerActionText: { color: PRIMARY, fontSize: 13, fontWeight: '800' },
   empty: {
     paddingTop: 48,
     alignItems: 'center',
@@ -1055,13 +1083,27 @@ const styles = StyleSheet.create({
   pickerSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
   },
-  pickerSheetTitle: { fontSize: 17, fontWeight: '900', color: TEXT, flex: 1 },
+  pickerSheetBackBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerSheetTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: TEXT,
+    flex: 1,
+    textAlign: 'center',
+    minWidth: 0,
+  },
+  pickerHeaderSpacer: { width: 36, height: 36 },
   pickerSearch: {
     marginHorizontal: 16,
     marginTop: 12,

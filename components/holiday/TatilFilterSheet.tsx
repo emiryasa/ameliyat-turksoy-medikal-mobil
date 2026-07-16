@@ -30,10 +30,12 @@ export function TatilFilterSheet({ visible, onClose, filterDraft, setFilterDraft
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal transparent visible={visible} animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>

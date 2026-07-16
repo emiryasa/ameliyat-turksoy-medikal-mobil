@@ -31,6 +31,7 @@ type Props = {
   selectResults: SearchItem[];
   selectError: string | null;
   prefetching: boolean;
+  onRetry: () => void;
   isItemSelected: (it: SearchItem) => boolean;
   onSelectItem: (it: SearchItem) => void;
   selectedCount: number;
@@ -44,6 +45,7 @@ export function SelectOverlay({
   selectResults,
   selectError,
   prefetching,
+  onRetry,
   isItemSelected,
   onSelectItem,
   selectedCount,
@@ -90,7 +92,7 @@ export function SelectOverlay({
           />
           {selectQuery.length > 0 && (
             <Pressable onPress={() => setSelectQuery('')} accessibilityRole="button">
-              <MaterialIcons name="close" size={16} color={MUTED} />
+              <MaterialIcons name="backspace" size={16} color={MUTED} />
             </Pressable>
           )}
         </View>
@@ -108,6 +110,10 @@ export function SelectOverlay({
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>Hata</Text>
               <Text style={styles.emptySub}>{selectError}</Text>
+              <Pressable onPress={onRetry} style={styles.retryButton} accessibilityRole="button">
+                <MaterialIcons name="refresh" size={17} color="#FFFFFF" />
+                <Text style={styles.retryButtonText}>Tekrar Dene</Text>
+              </Pressable>
             </View>
           ) : selectResults.length === 0 ? (
             <View style={styles.empty}>
@@ -151,6 +157,8 @@ export function SelectOverlay({
       transparent
       visible={!!selectOpen}
       animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'}
       onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
@@ -198,6 +206,15 @@ export function SelectOverlay({
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle}>Hata</Text>
                 <Text style={styles.emptySub}>{selectError}</Text>
+                <Pressable onPress={onRetry} style={styles.retryButton} accessibilityRole="button">
+                  <MaterialIcons name="refresh" size={17} color="#FFFFFF" />
+                  <Text style={styles.retryButtonText}>Tekrar Dene</Text>
+                </Pressable>
+              </View>
+            ) : selectResults.length === 0 ? (
+              <View style={styles.empty}>
+                <MaterialIcons name="search-off" size={32} color={BORDER} />
+                <Text style={styles.emptySub}>Sonuç bulunamadı</Text>
               </View>
             ) : (
               selectResults.map((it) => {
@@ -305,6 +322,18 @@ const styles = StyleSheet.create({
   empty: { paddingTop: 24, alignItems: 'center' },
   emptyTitle: { color: TEXT, fontSize: 16, fontWeight: '900' },
   emptySub: { color: MUTED, fontSize: 13, marginTop: 6, textAlign: 'center' },
+  retryButton: {
+    marginTop: 12,
+    minHeight: 38,
+    borderRadius: 10,
+    backgroundColor: PRIMARY,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  retryButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
   // Overlay panel (iOS/web)
   overlayPanel: {
     position: 'absolute',

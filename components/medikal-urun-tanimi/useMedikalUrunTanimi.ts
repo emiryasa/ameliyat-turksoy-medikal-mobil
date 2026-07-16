@@ -177,6 +177,10 @@ export function useMedikalUrunTanimi() {
     });
   }
 
+  function removeRow(id: number) {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+  }
+
   return {
     rows,
     loading,
@@ -194,5 +198,6 @@ export function useMedikalUrunTanimi() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   };
 }

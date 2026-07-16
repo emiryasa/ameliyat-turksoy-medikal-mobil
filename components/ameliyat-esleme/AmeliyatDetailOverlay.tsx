@@ -104,7 +104,9 @@ function ImageGrid({ guids }: { guids: string[] }) {
         ))}
       </View>
 
-      <Modal transparent visible={!!previewUri} animationType="fade" onRequestClose={() => setPreviewUri(null)}>
+      <Modal transparent visible={!!previewUri} animationType="fade"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={() => setPreviewUri(null)}>
         <Pressable style={styles.previewBackdrop} onPress={() => setPreviewUri(null)}>
           <View style={styles.previewCard}>
             {previewUri ? (
@@ -224,7 +226,7 @@ export function AmeliyatDetailOverlay({ visible, detail, loading, onClose }: Pro
           {/* Op Öncesi Not */}
           {detail.opOncesiNot ? (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Operasyon Öncesi Not</Text>
+              <Text style={styles.sectionTitle}>Operasyon Not</Text>
               <Text style={styles.noteText}>{detail.opOncesiNot}</Text>
             </View>
           ) : null}

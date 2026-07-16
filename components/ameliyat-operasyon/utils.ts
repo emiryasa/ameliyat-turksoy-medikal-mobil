@@ -9,13 +9,13 @@ export function formatTrShortDate(d: Date | null | undefined) {
 }
 
 export function formatIsoDateInput(d: Date) {
-  return format(d, 'yyyy-MM-dd');
+  return format(d, 'dd-MM-yyyy');
 }
 
 export function parseIsoDateInput(raw: string): Date | null {
   const s = raw.trim();
   if (!s) return null;
-  const parsed = parse(s, 'yyyy-MM-dd', new Date());
+  const parsed = parse(s, 'dd-MM-yyyy', new Date());
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 

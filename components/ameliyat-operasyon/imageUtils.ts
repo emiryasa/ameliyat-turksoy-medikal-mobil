@@ -1,4 +1,4 @@
-import { API_BASE_URL, getApiToken } from '@/utils/api';
+import { API_BASE_URL, getApiCompanyId, getApiToken } from '@/utils/api';
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -17,7 +17,10 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 export function buildImageUrl(imageGuid: string) {
-  return `${API_BASE_URL}/api/data/img/${encodeURIComponent(imageGuid)}`;
+  const url = new URL(`/api/data/img/${encodeURIComponent(imageGuid)}`, API_BASE_URL);
+  const companyId = getApiCompanyId();
+  if (companyId) url.searchParams.set('CompanyId', String(companyId));
+  return url.toString();
 }
 
 export async function fetchImageAsDataUri(imageGuid: string): Promise<string> {

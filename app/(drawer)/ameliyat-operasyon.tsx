@@ -6,6 +6,7 @@ import type { FormPickerKey } from '@/components/ameliyat-operasyon/types';
 import { useAmeliyatOperasyon } from '@/components/ameliyat-operasyon/useAmeliyatOperasyon';
 import { mergeDatePart, mergeTimePart } from '@/components/ameliyat-operasyon/utils';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +21,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AmeliyatOperasyon() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ editOpId?: string }>();
+  const handledEditIdRef = React.useRef<string | null>(null);
   const {
     rows,
     loading,
@@ -50,6 +54,11 @@ export default function AmeliyatOperasyon() {
     openFormPicker,
     saving,
     onSave,
+    approveFromForm,
+    deletingOp,
+    deleteOperation,
+    approvalOpId,
+    toggleApproval,
     selectOpen,
     setSelectOpen,
     selectQuery,
@@ -58,6 +67,7 @@ export default function AmeliyatOperasyon() {
     selectError,
     prefetching,
     openSelect,
+    retrySelect,
     handleSelectItem,
     isItemSelected,
     detailEdit,
@@ -70,6 +80,18 @@ export default function AmeliyatOperasyon() {
     deleteDetail,
     pickImages,
   } = useAmeliyatOperasyon();
+
+  React.useEffect(() => {
+    const editOpIdRaw = params.editOpId;
+    if (!editOpIdRaw || handledEditIdRef.current === editOpIdRaw) return;
+    const editOpId = Number(editOpIdRaw);
+    if (!Number.isFinite(editOpId)) return;
+    const target = rows.find((r) => r.opId === editOpId);
+    if (!target) return;
+    handledEditIdRef.current = editOpIdRaw;
+    openEdit(target);
+    router.replace('/(drawer)/ameliyat-operasyon');
+  }, [params.editOpId, rows, openEdit, router]);
 
   function onFormPickerConfirm(key: FormPickerKey, value: Date) {
     setForm((p) => {
@@ -101,7 +123,7 @@ export default function AmeliyatOperasyon() {
                   style={styles.clearFiltersBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Filtreleri temizle">
-                  <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
                 </Pressable>
               ) : null}
               <Pressable
@@ -127,7 +149,14 @@ export default function AmeliyatOperasyon() {
           onEndReachedThreshold={0.4}
           onEndReached={onEndReached}
           ItemSeparatorComponent={() => <View style={styles.sep} />}
-          renderItem={({ item }) => <OperasyonCard item={item} onPress={openEdit} />}
+          renderItem={({ item }) => (
+            <OperasyonCard
+              item={item}
+              onPress={openEdit}
+              onToggleApproval={toggleApproval}
+              approvalBusy={approvalOpId === item.opId}
+            />
+          )}
           ListEmptyComponent={
             loading ? (
               <View style={styles.empty}>
@@ -181,6 +210,11 @@ export default function AmeliyatOperasyon() {
           openFormPicker={openFormPicker}
           saving={saving}
           onSave={onSave}
+          deletingOp={deletingOp}
+          onDeleteOperation={deleteOperation}
+          approvalBusy={approvalOpId === editing?.opId}
+          onApprove={approveFromForm}
+          onToggleApproval={toggleApproval}
           selectOpen={selectOpen}
           setSelectOpen={setSelectOpen}
           selectQuery={selectQuery}
@@ -189,6 +223,7 @@ export default function AmeliyatOperasyon() {
           selectError={selectError}
           prefetching={prefetching}
           openSelect={openSelect}
+          retrySelect={retrySelect}
           handleSelectItem={handleSelectItem}
           isItemSelected={isItemSelected}
           detailEdit={detailEdit}

@@ -29,11 +29,11 @@ function formatShort(d: Date) {
   return format(d, 'd MMM yyyy', { locale: tr });
 }
 
-function formatIso(d: Date) { return format(d, 'yyyy-MM-dd'); }
+function formatIso(d: Date) { return format(d, 'dd-MM-yyyy'); }
 function parseIso(s: string): Date | null {
   const trimmed = s.trim();
   if (!trimmed) return null;
-  const parsed = parse(trimmed, 'yyyy-MM-dd', new Date());
+  const parsed = parse(trimmed, 'dd-MM-yyyy', new Date());
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
@@ -61,10 +61,12 @@ export function FaturaFilterSheet({
   const isDatePickerOpen = filterDateDraft !== null;
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal transparent visible={visible} animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.kav}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}>
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}>
           <View style={styles.handle} />
@@ -218,7 +220,7 @@ export function FaturaFilterSheet({
                       const next = parseIso(v);
                       if (next && filterDateDraft) setFilterDateDraft({ ...filterDateDraft, value: next });
                     }}
-                    placeholder="YYYY-MM-DD"
+                    placeholder="GG-AA-YYYY"
                     placeholderTextColor={MUTED}
                     style={styles.input}
                     autoCapitalize="none"

@@ -61,7 +61,7 @@ export default function RegisterScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <View style={styles.content}>
-            <Image source={require('@/assets/images/kedi-logo.png')} style={styles.logo} />
+            <Image source={require('@/assets/images/turksoy-medikal-logo.png')} style={styles.logo} />
             <View style={[styles.card, { borderColor: theme.tabIconDefault, backgroundColor: theme.background }]}>
               <Text style={[styles.title, { color: theme.text }]}>Kayıt Ol</Text>
               {/* <Text style={[styles.subtitle, { color: theme.icon }]}>
@@ -166,10 +166,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   logo: {
-    width: 150,
-    height: 150,
+    width: '100%',
+    height: 72,
     alignSelf: 'center',
     marginBottom: 14,
+    resizeMode: 'contain',
   },
   backButton: {
     position: 'absolute',

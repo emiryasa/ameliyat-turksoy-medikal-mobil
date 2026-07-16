@@ -1,39 +1,37 @@
 {
   "expo": {
-    "name": "medical-mobil",
-    "slug": "medical-mobil",
+    "name": "Türksoy Medikal",
+    "slug": "turksoy-medikal-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/kedi-logo.png",
-    "scheme": "medicalmobil",
+    "icon": "./assets/images/turksoy-medikal-app-icon.png",
+    "scheme": "turksoymedikalmobile",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.medicalmobil.app"
+      "bundleIdentifier": "com.turksoymedikal.app"
     },
     "android": {
+      "package": "turksoy.medikal.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/turksoy-medikal-icon-foreground.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "softwareKeyboardLayoutMode": "resize",
-      "package": "com.medicalmobil.app"
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/kedi-logo.png"
+      "favicon": "./assets/images/turksoy-medikal-logo.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/turksoy-medikal-logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
@@ -42,7 +40,23 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Operasyon fotoğraflarını seçebilmek için fotoğraflarınıza erişim izni gereklidir.",
+          "cameraPermission": "Operasyon fotoğrafı çekebilmek için kameranıza erişim izni gereklidir.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
@@ -50,7 +64,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "2972728d-2827-4087-895d-803e3a179d3e"
+        "projectId": "f8b83732-edf6-435c-ad2f-f94f43b11913"
       }
     }
   }

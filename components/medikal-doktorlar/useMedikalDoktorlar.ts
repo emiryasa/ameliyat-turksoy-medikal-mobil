@@ -186,6 +186,10 @@ export function useMedikalDoktorlar() {
     });
   }
 
+  function removeRow(id: number) {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+  }
+
   return {
     rows,
     loading,
@@ -203,5 +207,6 @@ export function useMedikalDoktorlar() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   };
 }

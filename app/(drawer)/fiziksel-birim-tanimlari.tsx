@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -541,14 +542,26 @@ export default function FizikselBirimTanimlari() {
               contentContainerStyle={styles.listContentWithFab}
               ItemSeparatorComponent={() => <View style={styles.sep} />}
               renderItem={({ item }) => (
-                <Pressable style={styles.row} onPress={() => openUnitEditor(item)} accessibilityRole="button">
-                  <View style={styles.rowLeft}>
-                    <Text style={styles.code}>{item.code || '-'}</Text>
-                    <Text style={styles.name}>{item.name || '-'}</Text>
+                <Pressable
+                  style={({ pressed }) => [styles.listRowCard, pressed && styles.listRowCardPressed]}
+                  onPress={() => openUnitEditor(item)}
+                  accessibilityRole="button">
+                  <View style={styles.rowBody}>
+                    <View style={styles.rowLeft}>
+                      <Text style={styles.code}>{item.code || '-'}</Text>
+                      <Text style={styles.name}>{item.name || '-'}</Text>
+                    </View>
+                    <Text style={styles.badge} numberOfLines={1}>
+                      {unitTypeDisplayLabel(item.unitType, unitTypeMap)}
+                    </Text>
                   </View>
-                  <Text style={styles.badge} numberOfLines={1}>
-                    {unitTypeDisplayLabel(item.unitType, unitTypeMap)}
-                  </Text>
+                  <View style={styles.rowFooter}>
+                    <View style={styles.footerAction}>
+                      <MaterialIcons name="edit" size={14} color={PRIMARY} />
+                      <Text style={styles.footerActionText}>Düzenle</Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={18} color={MUTED} />
+                  </View>
                 </Pressable>
               )}
               ListEmptyComponent={
@@ -600,12 +613,24 @@ export default function FizikselBirimTanimlari() {
               contentContainerStyle={styles.listContentWithFab}
               ItemSeparatorComponent={() => <View style={styles.sep} />}
               renderItem={({ item }) => (
-                <Pressable style={styles.row} onPress={() => openTaxEditor(item)} accessibilityRole="button">
-                  <View style={styles.rowLeft}>
-                    <Text style={styles.code}>{item.code || '-'}</Text>
-                    <Text style={styles.name}>Vergi Tipi: {taxTypeLabel(item.taxType)}</Text>
+                <Pressable
+                  style={({ pressed }) => [styles.listRowCard, pressed && styles.listRowCardPressed]}
+                  onPress={() => openTaxEditor(item)}
+                  accessibilityRole="button">
+                  <View style={styles.rowBody}>
+                    <View style={styles.rowLeft}>
+                      <Text style={styles.code}>{item.code || '-'}</Text>
+                      <Text style={styles.name}>Vergi Tipi: {taxTypeLabel(item.taxType)}</Text>
+                    </View>
+                    <Text style={styles.rate}>{formatRate(item.rate)}</Text>
                   </View>
-                  <Text style={styles.rate}>{formatRate(item.rate)}</Text>
+                  <View style={styles.rowFooter}>
+                    <View style={styles.footerAction}>
+                      <MaterialIcons name="edit" size={14} color={PRIMARY} />
+                      <Text style={styles.footerActionText}>Düzenle</Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={18} color={MUTED} />
+                  </View>
                 </Pressable>
               )}
               ListEmptyComponent={
@@ -637,6 +662,8 @@ export default function FizikselBirimTanimlari() {
         visible={filterSheet != null}
         transparent
         animationType="fade"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setFilterSheet(null)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setFilterSheet(null)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
@@ -645,7 +672,7 @@ export default function FizikselBirimTanimlari() {
                 {filterSheet === 'unit' ? 'Birim filtreleri' : 'KDV filtreleri'}
               </Text>
               <Pressable onPress={() => setFilterSheet(null)} style={styles.modalCloseBtn}>
-                <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
               </Pressable>
             </View>
             <ScrollView
@@ -793,6 +820,8 @@ export default function FizikselBirimTanimlari() {
         visible={unitEditorOpen}
         transparent
         animationType="fade"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setUnitEditorOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setUnitEditorOpen(false)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
@@ -851,6 +880,8 @@ export default function FizikselBirimTanimlari() {
         visible={taxEditorOpen}
         transparent
         animationType="fade"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setTaxEditorOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setTaxEditorOpen(false)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
@@ -1148,18 +1179,35 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   sep: { height: 8 },
-  row: {
+  listRowCard: {
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
     backgroundColor: '#FCFDFF',
+    overflow: 'hidden',
+  },
+  listRowCardPressed: { opacity: 0.92 },
+  rowBody: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 10,
   },
+  rowFooter: {
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: BORDER,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  footerAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  footerActionText: { color: PRIMARY, fontSize: 13, fontWeight: '800' },
   rowLeft: { flex: 1, minWidth: 0 },
   code: { color: PRIMARY, fontSize: 12, fontWeight: '900' },
   name: { color: TEXT, fontSize: 13, fontWeight: '600', marginTop: 2 },

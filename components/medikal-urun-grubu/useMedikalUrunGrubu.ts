@@ -178,6 +178,10 @@ export function useMedikalUrunGrubu() {
     });
   }
 
+  function removeRow(id: number) {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+  }
+
   return {
     rows,
     loading,
@@ -195,5 +199,6 @@ export function useMedikalUrunGrubu() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   };
 }

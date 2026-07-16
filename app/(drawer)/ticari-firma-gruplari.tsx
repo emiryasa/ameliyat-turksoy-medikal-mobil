@@ -505,6 +505,8 @@ export default function TicariFirmaGruplari() {
       <Modal
         visible={formOpen}
         animationType="slide"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         presentationStyle="pageSheet"
         onRequestClose={closeForm}>
         <View style={styles.addModalWrap}>

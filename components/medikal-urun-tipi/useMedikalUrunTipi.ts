@@ -183,6 +183,10 @@ export function useMedikalUrunTipi() {
     });
   }
 
+  function removeRow(id: number) {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+  }
+
   return {
     rows,
     loading,
@@ -200,5 +204,6 @@ export function useMedikalUrunTipi() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   };
 }

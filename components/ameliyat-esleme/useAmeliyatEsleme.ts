@@ -1,21 +1,32 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
 
-import { apiPostJson, apiPutJson, assertSucceded, UnauthorizedError } from '@/utils/api';
-import { showErrorToast, showSuccessToast } from '@/utils/toast';
-import { EMPTY_ESLEME_FILTERS, EMPTY_FATURA_FORM } from './constants';
+import {
+    buildAndDynamicFilter,
+    buildIsActiveClause,
+} from "@/components/medikal-common/dynamicFilter";
+import { useAuth } from "@/providers/auth";
+import {
+    apiDeleteJson,
+    apiPostJson,
+    apiPutJson,
+    assertSucceded,
+    UnauthorizedError,
+} from "@/utils/api";
+import { showErrorToast, showSuccessToast } from "@/utils/toast";
+import { EMPTY_ESLEME_FILTERS, EMPTY_FATURA_FORM } from "./constants";
 import type {
-  EslemeAmeliyatRow,
-  EslemeFilters,
-  FaturaForm,
-  HastaneItem,
-  HastaneSearchResponse,
-  MedInvoiceOpResponse,
-  MedInvoiceOpRow,
-  MedInvoiceResponse,
-  MedInvoiceRow,
-  OpFullDetail,
-} from './types';
-import { buildEslemeApiFilters } from './utils';
+    EslemeAmeliyatRow,
+    EslemeFilters,
+    FaturaForm,
+    HastaneItem,
+    HastaneSearchResponse,
+    MedInvoiceOpResponse,
+    MedInvoiceOpRow,
+    MedInvoiceResponse,
+    MedInvoiceRow,
+    OpFullDetail,
+} from "./types";
+import { buildEslemeApiFilters } from "./utils";
 
 type MedOpApiRow = {
   Id: number;
@@ -33,41 +44,61 @@ type MedOpApiRow = {
   Status?: number;
   RowGuid?: string;
   // full detail refs (present when DataInclude is used)
-  Doctors?: { DoctorId?: number; DoctorFirstName?: string; DoctorLastName?: string }[];
-  Employees?: { EmployeeId?: number; EmployeeFirstName?: string; EmployeeLastName?: string }[];
+  Doctors?: {
+    DoctorId?: number;
+    DoctorFirstName?: string;
+    DoctorLastName?: string;
+  }[];
+  Employees?: {
+    EmployeeId?: number;
+    EmployeeFirstName?: string;
+    EmployeeLastName?: string;
+  }[];
   ItemTypes?: { ItemTypeId?: number; ItemTypeName?: string }[];
   Images?: string[];
   Details?: {
-    Id?: number; OpId?: number;
-    ItemTypeId?: number; ItemType?: { Name?: string }; ItemTypeName?: string;
-    ItemDefinition?: string; Qty?: number; Images?: string[];
+    Id?: number;
+    OpId?: number;
+    ItemTypeId?: number;
+    ItemType?: { Name?: string };
+    ItemTypeName?: string;
+    ItemDefinition?: string;
+    Qty?: number;
+    Images?: string[];
   }[];
 };
 
 type MedOpResponse = {
   Result?: {
     Data?: MedOpApiRow[];
-    Page?: { Size?: number; TotalCount?: number; PageCount?: number; Number?: number } | null;
+    Page?: {
+      Size?: number;
+      TotalCount?: number;
+      PageCount?: number;
+      Number?: number;
+    } | null;
   };
 };
 
 type MedOpPayload = {
   Format: { JsonIgnore: string; DataInclude: string };
-  Filter: Array<{ Property: string; Operator: 'dynamic'; Value: string }>;
+  Filter: Array<{ Property: string; Operator: "dynamic"; Value: string }>;
   Sort: Array<{ Property: string; Descending: boolean }> | null;
   Page: { Size: number; TotalCount: number; PageCount: number; Number: number };
+  CompanyId?: number;
 };
 
 const STATUS_BY_CODE: Record<number, string> = {
-  10: 'Planlandı',
-  20: 'Onay Bekliyor',
-  30: 'Fatura Bekliyor',
-  40: 'Teslim Bekliyor',
-  50: 'Teslim Edildi',
-  101: 'İptal Edildi',
+  10: "Planlandı",
+  20: "Onay Bekliyor",
+  30: "Fatura Bekliyor",
+  40: "Teslim Bekliyor",
+  50: "Teslim Edildi",
+  101: "İptal Edildi",
 };
 
 export function useAmeliyatEsleme() {
+  const { activeCompany } = useAuth();
   const [rows, setRows] = useState<EslemeAmeliyatRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,16 +110,18 @@ export function useAmeliyatEsleme() {
 
   const [filterOpen, setFilterOpen] = useState(false);
   const [filters, setFilters] = useState<EslemeFilters>(EMPTY_ESLEME_FILTERS);
-  const [filterDraft, setFilterDraft] = useState<EslemeFilters>(EMPTY_ESLEME_FILTERS);
+  const [filterDraft, setFilterDraft] =
+    useState<EslemeFilters>(EMPTY_ESLEME_FILTERS);
   const [filterDateDraft, setFilterDateDraft] = useState<{
-    key: 'startDateFrom' | 'endDateTo' | 'planDateFrom' | 'planDateTo';
+    key: "startDateFrom" | "endDateTo" | "planDateFrom" | "planDateTo";
     value: Date;
   } | null>(null);
 
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [selectedAmeliyat, setSelectedAmeliyat] = useState<EslemeAmeliyatRow | null>(null);
-  const [faturaBelgeNo, setFaturaBelgeNo] = useState('');
-  const [eslesenTutar, setEslesenTutar] = useState('');
+  const [selectedAmeliyat, setSelectedAmeliyat] =
+    useState<EslemeAmeliyatRow | null>(null);
+  const [faturaBelgeNo, setFaturaBelgeNo] = useState("");
+  const [eslesenTutar, setEslesenTutar] = useState("");
   const [faturaForm, setFaturaForm] = useState<FaturaForm>(EMPTY_FATURA_FORM);
   const [newFaturaExpanded, setNewFaturaExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -104,7 +137,9 @@ export function useAmeliyatEsleme() {
   const [loadingInvoices, setLoadingInvoices] = useState(false);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
 
-  const [existingEslemeler, setExistingEslemeler] = useState<MedInvoiceOpRow[]>([]);
+  const [existingEslemeler, setExistingEslemeler] = useState<MedInvoiceOpRow[]>(
+    [],
+  );
   const [loadingEslemeler, setLoadingEslemeler] = useState(false);
 
   const [opDetail, setOpDetail] = useState<OpFullDetail | null>(null);
@@ -120,7 +155,7 @@ export function useAmeliyatEsleme() {
     if (filters.planDateFrom) n += 1;
     if (filters.planDateTo) n += 1;
     if (filters.preOpNotes.trim()) n += 1;
-    if (filters.status !== 'Tümü') n += 1;
+    if (filters.status !== "Tümü") n += 1;
     return n;
   }, [filters]);
 
@@ -135,11 +170,15 @@ export function useAmeliyatEsleme() {
   }
 
   function resolveStatusLabel(code: number | null | undefined): string {
-    if (code == null) return 'Fatura Bekliyor';
-    return STATUS_BY_CODE[code] ?? 'Fatura Bekliyor';
+    if (code == null) return "Fatura Bekliyor";
+    return STATUS_BY_CODE[code] ?? "Fatura Bekliyor";
   }
 
-  async function fetchPage(opts?: { page?: number; silent?: boolean; append?: boolean }) {
+  async function fetchPage(opts?: {
+    page?: number;
+    silent?: boolean;
+    append?: boolean;
+  }) {
     const page = opts?.page ?? 1;
     const append = opts?.append ?? false;
     if (append) setLoadingMore(true);
@@ -149,37 +188,38 @@ export function useAmeliyatEsleme() {
       const PAGE_SIZE = 20;
       const payload: MedOpPayload = {
         Format: {
-          JsonIgnore: 'Doctor;ItemType;Employee',
-          DataInclude: 'Doctors;Employees;ItemTypes',
+          JsonIgnore: "Doctor;ItemType;Employee",
+          DataInclude: "Doctors;Employees;ItemTypes",
         },
         Filter: buildEslemeApiFilters(filters),
-        Sort: [{ Property: 'Hospital.Name', Descending: true }],
+        Sort: [{ Property: "Hospital.Name", Descending: true }],
         Page: { Size: PAGE_SIZE, TotalCount: 0, PageCount: 0, Number: page },
+        ...(activeCompany?.Id ? { CompanyId: activeCompany.Id } : {}),
       };
 
-      const resp = await apiPostJson<MedOpResponse>('/api/Data/MedOp', payload);
+      const resp = await apiPostJson<MedOpResponse>("/api/Data/MedOp", payload);
       const data = resp?.Result?.Data ?? [];
       const pageInfo = resp?.Result?.Page ?? null;
 
       const nextRows: EslemeAmeliyatRow[] = data.map((it) => {
-        const first = it.PatientFirstName ?? '';
-        const last = it.PatientLastName ?? '';
+        const first = it.PatientFirstName ?? "";
+        const last = it.PatientLastName ?? "";
         const full = it.PatientFullName ?? `${first} ${last}`.trim();
         const [safeFirst, ...rest] = full.trim().split(/\s+/);
-        const safeLast = rest.join(' ');
+        const safeLast = rest.join(" ");
         return {
           opId: it.Id,
           id: String(it.Id ?? it.RowGuid ?? Math.random()),
-          hastaAdi: safeFirst || first || '-',
-          hastaSoyad: safeLast || last || '',
-          hastane: it.HospitalName ?? '-',
+          hastaAdi: safeFirst || first || "-",
+          hastaSoyad: safeLast || last || "",
+          hastane: it.HospitalName ?? "-",
           hospitalId: it.HospitalId ?? null,
           planlananTarih: it.PlanDate ? new Date(it.PlanDate) : null,
           durum: resolveStatusLabel(it.Status ?? null),
-          belgeNo: it.DocNo ?? String(it.Id ?? ''),
-          hastaTckn: it.PatientIdentityNo ?? '',
+          belgeNo: it.DocNo ?? String(it.Id ?? ""),
+          hastaTckn: it.PatientIdentityNo ?? "",
           baslangicTarihi: it.StartDate ? new Date(it.StartDate) : null,
-          opOncesiNot: it.PreOpNotes ?? '',
+          opOncesiNot: it.PreOpNotes ?? "",
           bitisTarihi: it.EndDate ? new Date(it.EndDate) : null,
           statusCode: it.Status ?? null,
           rowGuid: it.RowGuid ?? null,
@@ -204,20 +244,24 @@ export function useAmeliyatEsleme() {
 
       setPageNumber(page);
       const nextPageCount = pageInfo?.PageCount;
-      setPageCount(typeof nextPageCount === 'number' && nextPageCount > 0 ? nextPageCount : null);
+      setPageCount(
+        typeof nextPageCount === "number" && nextPageCount > 0
+          ? nextPageCount
+          : null,
+      );
 
       if (nextRows.length === 0) {
         setHasMore(false);
       } else if (nextRows.length < PAGE_SIZE) {
         setHasMore(false);
-      } else if (typeof nextPageCount === 'number' && nextPageCount > 0) {
+      } else if (typeof nextPageCount === "number" && nextPageCount > 0) {
         setHasMore(page < nextPageCount);
       } else {
         setHasMore(true);
       }
     } catch (e) {
       if (e instanceof UnauthorizedError) return;
-      setError(e instanceof Error ? e.message : 'Veri alınamadı.');
+      setError(e instanceof Error ? e.message : "Veri alınamadı.");
       if (!append) setRows([]);
     } finally {
       if (append) setLoadingMore(false);
@@ -230,13 +274,19 @@ export function useAmeliyatEsleme() {
     setHastaneError(null);
     try {
       const resp = await apiPostJson<HastaneSearchResponse>(
-        '/api/medical/operation-search/search',
-        { searchKey: '', table: 'Hospital' }
+        "/api/medical/operation-search/search",
+        {
+          searchKey: "",
+          table: "Hospital",
+          Filter: buildAndDynamicFilter([buildIsActiveClause(true)]),
+        },
       );
       setHastaneResults(resp?.Result ?? []);
     } catch (e) {
       if (e instanceof UnauthorizedError) return;
-      setHastaneError(e instanceof Error ? e.message : 'Hastane listesi alınamadı.');
+      setHastaneError(
+        e instanceof Error ? e.message : "Hastane listesi alınamadı.",
+      );
     } finally {
       setHastanePrefetching(false);
     }
@@ -246,16 +296,21 @@ export function useAmeliyatEsleme() {
     setLoadingInvoices(true);
     setInvoiceError(null);
     try {
-      const resp = await apiPostJson<MedInvoiceResponse>('/api/Data/MedInvoice', {
-        Format: null,
-        Filter: null,
-        Sort: [{ Property: 'DocNo', Descending: false }],
-        Page: { Size: 200, Number: 1 },
-      });
+      const resp = await apiPostJson<MedInvoiceResponse>(
+        "/api/Data/MedInvoice",
+        {
+          Format: null,
+          Filter: null,
+          Sort: [{ Property: "DocNo", Descending: false }],
+          Page: { Size: 200, Number: 1 },
+        },
+      );
       setInvoices(resp?.Result?.Data ?? []);
     } catch (e) {
       if (e instanceof UnauthorizedError) return;
-      setInvoiceError(e instanceof Error ? e.message : 'Fatura listesi alınamadı.');
+      setInvoiceError(
+        e instanceof Error ? e.message : "Fatura listesi alınamadı.",
+      );
     } finally {
       setLoadingInvoices(false);
     }
@@ -272,21 +327,36 @@ export function useAmeliyatEsleme() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
+  useEffect(() => {
+    fetchPage({ page: 1, silent: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompany?.Id]);
+
   async function fetchEslemeCounts(opIds: number[]) {
     if (!opIds.length) return;
     try {
-      const filterValue = opIds.map((id) => `MedInvoiceOp.OpId == ${id}`).join(' || ');
+      const filterValue = opIds
+        .map((id) => `MedInvoiceOp.OpId == ${id}`)
+        .join(" || ");
       const payload = {
         Format: null,
-        Filter: [{ Operator: 'dynamic', Property: 'MedInvoiceOp', Value: filterValue }],
+        Filter: [
+          { Operator: "dynamic", Property: "MedInvoiceOp", Value: filterValue },
+        ],
         Sort: null,
         Page: { Size: 200, TotalCount: -1, PageCount: 1, Number: 1 },
       };
-      const resp = await apiPostJson<MedInvoiceOpResponse>('/api/Data/MedInvoiceOp', payload);
+      const resp = await apiPostJson<MedInvoiceOpResponse>(
+        "/api/Data/MedInvoiceOp",
+        payload,
+      );
       const data = resp?.Result?.Data ?? [];
       const counts = new Map<number, number>();
-      for (const row of data) counts.set(row.OpId, (counts.get(row.OpId) ?? 0) + 1);
-      setRows((prev) => prev.map((r) => ({ ...r, eslemeSayisi: counts.get(r.opId) ?? 0 })));
+      for (const row of data)
+        counts.set(row.OpId, (counts.get(row.OpId) ?? 0) + 1);
+      setRows((prev) =>
+        prev.map((r) => ({ ...r, eslemeSayisi: counts.get(r.opId) ?? 0 })),
+      );
     } catch {
       // Silently fail — badges stay at 0
     }
@@ -298,16 +368,27 @@ export function useAmeliyatEsleme() {
     try {
       const payload = {
         Format: null,
-        Filter: [{ Operator: 'dynamic', Property: 'MedInvoiceOp', Value: `MedInvoiceOp.OpId==${opId}` }],
+        Filter: [
+          {
+            Operator: "dynamic",
+            Property: "MedInvoiceOp",
+            Value: `MedInvoiceOp.OpId==${opId}`,
+          },
+        ],
         Sort: null,
         Page: { Size: 20, TotalCount: -1, PageCount: 1, Number: 1 },
       };
-      const resp = await apiPostJson<MedInvoiceOpResponse>('/api/Data/MedInvoiceOp', payload);
+      const resp = await apiPostJson<MedInvoiceOpResponse>(
+        "/api/Data/MedInvoiceOp",
+        payload,
+      );
       const data = resp?.Result?.Data ?? [];
       setExistingEslemeler(data);
       // Update the badge count on the card row
       setRows((prev) =>
-        prev.map((r) => (r.opId === opId ? { ...r, eslemeSayisi: data.length } : r))
+        prev.map((r) =>
+          r.opId === opId ? { ...r, eslemeSayisi: data.length } : r,
+        ),
       );
     } catch (e) {
       if (e instanceof UnauthorizedError) return;
@@ -319,12 +400,15 @@ export function useAmeliyatEsleme() {
 
   function openEsleme(row: EslemeAmeliyatRow) {
     setSelectedAmeliyat(row);
-    setFaturaBelgeNo('');
-    setEslesenTutar('');
+    setFaturaBelgeNo("");
+    setEslesenTutar("");
     setFaturaForm({
       ...EMPTY_FATURA_FORM,
       hastaAdi: `${row.hastaAdi} ${row.hastaSoyad}`.trim(),
-      hastane: row.hastane && row.hospitalId ? { id: row.hospitalId, name: row.hastane } : null,
+      hastane:
+        row.hastane && row.hospitalId
+          ? { id: row.hospitalId, name: row.hastane }
+          : null,
     });
     setNewFaturaExpanded(false);
     setSheetOpen(true);
@@ -344,8 +428,8 @@ export function useAmeliyatEsleme() {
     const docNo = faturaBelgeNo.trim();
     if (!docNo) {
       showErrorToast({
-        title: 'Eksik bilgi',
-        message: 'Lütfen listeden bir fatura seçin.',
+        title: "Eksik bilgi",
+        message: "Lütfen listeden bir fatura seçin.",
       });
       return;
     }
@@ -353,16 +437,17 @@ export function useAmeliyatEsleme() {
     const invoice = invoices.find((inv) => inv.DocNo === docNo);
     if (!invoice) {
       showErrorToast({
-        title: 'Fatura bulunamadı',
-        message: 'Seçilen fatura artık listede yok. Sayfayı yenileyip tekrar deneyin.',
+        title: "Fatura bulunamadı",
+        message:
+          "Seçilen fatura artık listede yok. Sayfayı yenileyip tekrar deneyin.",
       });
       return;
     }
 
     setSaving(true);
     try {
-      const NULL = '[[NULL]]';
-      const expenseAmount = parseFloat(eslesenTutar.replace(',', '.'));
+      const NULL = "[[NULL]]";
+      const expenseAmount = parseFloat(eslesenTutar.replace(",", "."));
       const body = {
         InvoiceDocNo: invoice.DocNo,
         InvoiceDocDate: NULL,
@@ -383,33 +468,41 @@ export function useAmeliyatEsleme() {
         UpdatedAt: NULL,
         Id: -1,
       };
-      const resp = await apiPostJson<{ Result?: MedInvoiceOpRow; Succeded?: boolean; Message?: string }>(
-        '/api/Data/MedInvoiceOp/0',
-        { Body: body, Format: null }
-      );
+      const resp = await apiPostJson<{
+        Result?: MedInvoiceOpRow;
+        Succeded?: boolean;
+        Message?: string;
+      }>("/api/Data/MedInvoiceOp/0", { Body: body, Format: null });
       assertSucceded(resp);
 
       await fetchExistingEslemeler(selectedAmeliyat.opId);
 
-      setFaturaBelgeNo('');
-      setEslesenTutar('');
+      setFaturaBelgeNo("");
+      setEslesenTutar("");
       setFaturaForm({
         ...EMPTY_FATURA_FORM,
-        hastaAdi: `${selectedAmeliyat.hastaAdi} ${selectedAmeliyat.hastaSoyad}`.trim(),
+        hastaAdi:
+          `${selectedAmeliyat.hastaAdi} ${selectedAmeliyat.hastaSoyad}`.trim(),
         hastane:
           selectedAmeliyat.hastane && selectedAmeliyat.hospitalId
-            ? { id: selectedAmeliyat.hospitalId, name: selectedAmeliyat.hastane }
+            ? {
+                id: selectedAmeliyat.hospitalId,
+                name: selectedAmeliyat.hastane,
+              }
             : null,
       });
       setNewFaturaExpanded(false);
 
       showSuccessToast({
-        title: 'Eşleme kaydedildi',
-        message: 'Ameliyat-fatura eşlemesi başarıyla oluşturuldu.',
+        title: "Eşleme kaydedildi",
+        message: "Ameliyat-fatura eşlemesi başarıyla oluşturuldu.",
       });
     } catch (e) {
       if (e instanceof UnauthorizedError) return;
-      showErrorToast({ title: 'Kayıt hatası', message: e instanceof Error ? e.message : 'Kaydedilemedi.' });
+      showErrorToast({
+        title: "Kayıt hatası",
+        message: e instanceof Error ? e.message : "Kaydedilemedi.",
+      });
     } finally {
       setSaving(false);
     }
@@ -428,18 +521,22 @@ export function useAmeliyatEsleme() {
       hastane: { id: number; name: string } | null;
       aciklama: string;
       eslesenMiktar: string;
-    }
+    },
   ) {
     if (savingDetail) return;
     setSavingDetail(true);
     try {
-      const NULL = '[[NULL]]';
-      const expenseAmount = parseFloat(form.eslesenTutar.replace(',', '.'));
+      const NULL = "[[NULL]]";
+      const expenseAmount = parseFloat(form.eslesenTutar.replace(",", "."));
 
       // Resolve InvoiceId — use newly selected invoice if different, else keep existing
-      const selectedInvoice = invoices.find((inv) => inv.DocNo === form.faturaBelgeNo.trim());
+      const selectedInvoice = invoices.find(
+        (inv) => inv.DocNo === form.faturaBelgeNo.trim(),
+      );
       const invoiceId = selectedInvoice?.Id ?? existingRow.InvoiceId;
-      const invoiceDocNo = (selectedInvoice?.DocNo ?? form.faturaBelgeNo.trim()) || existingRow.InvoiceDocNo;
+      const invoiceDocNo =
+        (selectedInvoice?.DocNo ?? form.faturaBelgeNo.trim()) ||
+        existingRow.InvoiceDocNo;
 
       // Update MedInvoiceOp via PUT
       const opBody = {
@@ -451,7 +548,9 @@ export function useAmeliyatEsleme() {
         OpPatientIdentityNo: NULL,
         OpPatientFirstName: NULL,
         OpPatientLastName: NULL,
-        ExpenseAmount: Number.isFinite(expenseAmount) ? expenseAmount : existingRow.ExpenseAmount,
+        ExpenseAmount: Number.isFinite(expenseAmount)
+          ? expenseAmount
+          : existingRow.ExpenseAmount,
         InvoiceId: invoiceId,
         OpId: existingRow.OpId,
         LicenseId: NULL,
@@ -464,13 +563,15 @@ export function useAmeliyatEsleme() {
       };
       const opResp = await apiPutJson<{ Succeded?: boolean; Message?: string }>(
         `/api/Data/MedInvoiceOp/${existingRow.Id}`,
-        { Body: opBody, Format: null }
+        { Body: opBody, Format: null },
       );
       assertSucceded(opResp);
 
       // Update MedInvoice fields if anything changed
-      const invoiceTutar = parseFloat(form.tutar.replace(',', '.'));
-      const invoiceEslesenMiktar = parseFloat(form.eslesenMiktar.replace(',', '.'));
+      const invoiceTutar = parseFloat(form.tutar.replace(",", "."));
+      const invoiceEslesenMiktar = parseFloat(
+        form.eslesenMiktar.replace(",", "."),
+      );
       const invoiceBody = {
         DocNo: form.belgeNumarasi.trim() || invoiceDocNo,
         DocDate: form.belgeTarihi ? form.belgeTarihi.toISOString() : NULL,
@@ -479,7 +580,9 @@ export function useAmeliyatEsleme() {
         HospitalName: form.hastane?.name ?? NULL,
         TenderNo: form.ihaleNo.trim() || NULL,
         TotalAmount: Number.isFinite(invoiceTutar) ? invoiceTutar : NULL,
-        ExpenseAmount: Number.isFinite(invoiceEslesenMiktar) ? invoiceEslesenMiktar : NULL,
+        ExpenseAmount: Number.isFinite(invoiceEslesenMiktar)
+          ? invoiceEslesenMiktar
+          : NULL,
         Note: form.aciklama.trim() || NULL,
         RowGuid: NULL,
         CreatedBy: NULL,
@@ -488,39 +591,55 @@ export function useAmeliyatEsleme() {
         UpdatedAt: NULL,
         Id: invoiceId,
       };
-      const invResp = await apiPutJson<{ Succeded?: boolean; Message?: string }>(
-        `/api/Data/MedInvoice/${invoiceId}`,
-        { Body: invoiceBody, Format: null }
-      );
+      const invResp = await apiPutJson<{
+        Succeded?: boolean;
+        Message?: string;
+      }>(`/api/Data/MedInvoice/${invoiceId}`, {
+        Body: invoiceBody,
+        Format: null,
+      });
       assertSucceded(invResp);
 
       if (selectedAmeliyat) await fetchExistingEslemeler(selectedAmeliyat.opId);
       // Refresh invoices so updated DocNo reflects everywhere
       await prefetchInvoices();
-      showSuccessToast({ title: 'Güncellendi', message: 'Fatura eşlemesi başarıyla güncellendi.' });
+      showSuccessToast({
+        title: "Güncellendi",
+        message: "Fatura eşlemesi başarıyla güncellendi.",
+      });
     } catch (e) {
       if (e instanceof UnauthorizedError) return;
-      showErrorToast({ title: 'Hata', message: e instanceof Error ? e.message : 'Güncellenemedi.' });
+      showErrorToast({
+        title: "Hata",
+        message: e instanceof Error ? e.message : "Güncellenemedi.",
+      });
     } finally {
       setSavingDetail(false);
     }
   }
 
-  async function onDeleteEsleme(id: number) {
-    if (deletingEsleme) return;
+  async function onDeleteEsleme(id: number): Promise<boolean> {
+    if (deletingEsleme) return false;
     setDeletingEsleme(true);
     try {
-      // DELETE /api/Data/MedInvoiceOp/{id}
-      const delResp = await apiPostJson<{ Succeded?: boolean; Message?: string }>(
-        `/api/Data/MedInvoiceOp/${id}/delete`,
-        {}
-      );
+      const delResp = await apiDeleteJson<{
+        Succeded?: boolean;
+        Message?: string;
+      }>(`/api/Data/MedInvoiceOp/${id}`, {});
       assertSucceded(delResp);
       if (selectedAmeliyat) await fetchExistingEslemeler(selectedAmeliyat.opId);
-      showSuccessToast({ title: 'Silindi', message: 'Eşleme kaydı başarıyla silindi.' });
+      showSuccessToast({
+        title: "Eşleme kaldırıldı",
+        message: "Fatura eşlemesi silindi.",
+      });
+      return true;
     } catch (e) {
-      if (e instanceof UnauthorizedError) return;
-      showErrorToast({ title: 'Hata', message: e instanceof Error ? e.message : 'Silinemedi.' });
+      if (e instanceof UnauthorizedError) return false;
+      showErrorToast({
+        title: "Hata",
+        message: e instanceof Error ? e.message : "Silinemedi.",
+      });
+      return false;
     } finally {
       setDeletingEsleme(false);
     }
@@ -529,14 +648,17 @@ export function useAmeliyatEsleme() {
   async function createNewFatura(form: FaturaForm) {
     if (savingNewFatura) return;
     if (!form.belgeNumarasi.trim()) {
-      showErrorToast({ title: 'Eksik bilgi', message: 'Belge Numarası zorunludur.' });
+      showErrorToast({
+        title: "Eksik bilgi",
+        message: "Belge Numarası zorunludur.",
+      });
       return;
     }
     setSavingNewFatura(true);
     try {
-      const NULL = '[[NULL]]';
-      const totalAmount = parseFloat(form.tutar.replace(',', '.'));
-      const expenseAmount = parseFloat(form.eslesenMiktar.replace(',', '.'));
+      const NULL = "[[NULL]]";
+      const totalAmount = parseFloat(form.tutar.replace(",", "."));
+      const expenseAmount = parseFloat(form.eslesenMiktar.replace(",", "."));
       const body = {
         Id: -1,
         HospitalId: form.hastane?.id ?? NULL,
@@ -549,10 +671,11 @@ export function useAmeliyatEsleme() {
         ExpenseAmount: Number.isFinite(expenseAmount) ? expenseAmount : NULL,
         Note: form.aciklama.trim() || NULL,
       };
-      const resp = await apiPostJson<{ Result?: MedInvoiceRow; Succeded?: boolean; Message?: string }>(
-        '/api/Data/MedInvoice/0',
-        { Body: body, Format: null }
-      );
+      const resp = await apiPostJson<{
+        Result?: MedInvoiceRow;
+        Succeded?: boolean;
+        Message?: string;
+      }>("/api/Data/MedInvoice/0", { Body: body, Format: null });
       assertSucceded(resp);
       // Refresh invoice list so the new invoice is immediately selectable
       await prefetchInvoices();
@@ -560,13 +683,19 @@ export function useAmeliyatEsleme() {
       if (resp?.Result) {
         const created = resp.Result;
         setFaturaBelgeNo(created.DocNo ?? form.belgeNumarasi.trim());
-        setEslesenTutar('');
+        setEslesenTutar("");
       }
       setNewFaturaExpanded(false);
-      showSuccessToast({ title: 'Fatura oluşturuldu', message: 'Yeni fatura başarıyla kaydedildi.' });
+      showSuccessToast({
+        title: "Fatura oluşturuldu",
+        message: "Yeni fatura başarıyla kaydedildi.",
+      });
     } catch (e) {
       if (e instanceof UnauthorizedError) return;
-      showErrorToast({ title: 'Hata', message: e instanceof Error ? e.message : 'Fatura oluşturulamadı.' });
+      showErrorToast({
+        title: "Hata",
+        message: e instanceof Error ? e.message : "Fatura oluşturulamadı.",
+      });
     } finally {
       setSavingNewFatura(false);
     }
@@ -578,48 +707,60 @@ export function useAmeliyatEsleme() {
     try {
       const payload = {
         Format: {
-          JsonIgnore: 'Doctor;ItemType;Employee',
+          JsonIgnore: "Doctor;ItemType;Employee",
           DataInclude:
-            'Details;Details.ItemType;Doctors;Doctors.Doctor;Employees;Employees.Employee;ItemTypes;ItemTypes.ItemType',
+            "Details;Details.ItemType;Doctors;Doctors.Doctor;Employees;Employees.Employee;ItemTypes;ItemTypes.ItemType",
         },
-        Filter: [{ Operator: 'dynamic' as const, Property: 'MedOp', Value: `MedOp.Id==${opId}` }],
+        Filter: [
+          {
+            Operator: "dynamic" as const,
+            Property: "MedOp",
+            Value: `MedOp.Id==${opId}`,
+          },
+        ],
         Sort: null,
         Page: { Size: 1, TotalCount: -1, PageCount: 1, Number: 1 },
       };
-      const resp = await apiPostJson<MedOpResponse>('/api/Data/MedOp', payload);
+      const resp = await apiPostJson<MedOpResponse>("/api/Data/MedOp", payload);
       const it = resp?.Result?.Data?.[0];
       if (!it) return;
-      const first = it.PatientFirstName ?? '';
-      const last = it.PatientLastName ?? '';
+      const first = it.PatientFirstName ?? "";
+      const last = it.PatientLastName ?? "";
       const full = it.PatientFullName ?? `${first} ${last}`.trim();
       const [safeFirst, ...rest] = full.trim().split(/\s+/);
       const detail: OpFullDetail = {
         opId: it.Id,
         belgeNo: it.DocNo ?? String(it.Id),
-        hastane: it.HospitalName ?? '',
+        hastane: it.HospitalName ?? "",
         hospitalId: it.HospitalId ?? null,
-        hastaAdi: safeFirst || first || '',
-        hastaSoyad: rest.join(' ') || last || '',
-        hastaTckn: it.PatientIdentityNo ?? '',
+        hastaAdi: safeFirst || first || "",
+        hastaSoyad: rest.join(" ") || last || "",
+        hastaTckn: it.PatientIdentityNo ?? "",
         planlananTarih: it.PlanDate ? new Date(it.PlanDate) : null,
         baslangicTarihi: it.StartDate ? new Date(it.StartDate) : null,
         bitisTarihi: it.EndDate ? new Date(it.EndDate) : null,
-        opOncesiNot: it.PreOpNotes ?? '',
-        durum: STATUS_BY_CODE[it.Status ?? 0] ?? `Durum ${it.Status ?? ''}`,
+        opOncesiNot: it.PreOpNotes ?? "",
+        durum: STATUS_BY_CODE[it.Status ?? 0] ?? `Durum ${it.Status ?? ""}`,
         doctors: (it.Doctors ?? [])
           .filter((d) => d.DoctorId)
-          .map((d) => ({ id: d.DoctorId!, name: `${d.DoctorFirstName ?? ''} ${d.DoctorLastName ?? ''}`.trim() })),
+          .map((d) => ({
+            id: d.DoctorId!,
+            name: `${d.DoctorFirstName ?? ""} ${d.DoctorLastName ?? ""}`.trim(),
+          })),
         employees: (it.Employees ?? [])
           .filter((e) => e.EmployeeId)
-          .map((e) => ({ id: e.EmployeeId!, name: `${e.EmployeeFirstName ?? ''} ${e.EmployeeLastName ?? ''}`.trim() })),
+          .map((e) => ({
+            id: e.EmployeeId!,
+            name: `${e.EmployeeFirstName ?? ""} ${e.EmployeeLastName ?? ""}`.trim(),
+          })),
         itemTypes: (it.ItemTypes ?? [])
           .filter((t) => t.ItemTypeId)
-          .map((t) => ({ id: t.ItemTypeId!, name: t.ItemTypeName ?? '' })),
+          .map((t) => ({ id: t.ItemTypeId!, name: t.ItemTypeName ?? "" })),
         images: it.Images ?? [],
         details: (it.Details ?? []).map((d) => ({
           id: d.Id ?? 0,
-          itemTypeName: d.ItemType?.Name ?? d.ItemTypeName ?? '',
-          itemDefinition: d.ItemDefinition ?? '',
+          itemTypeName: d.ItemType?.Name ?? d.ItemTypeName ?? "",
+          itemDefinition: d.ItemDefinition ?? "",
           qty: d.Qty ?? 1,
           images: d.Images ?? [],
         })),

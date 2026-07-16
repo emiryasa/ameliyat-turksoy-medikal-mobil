@@ -8,35 +8,253 @@ Belgenin amacı, projeyi ilk kez açacak geliştiricinin mimariyi, klasörleri, 
 
 ## Teknoloji Özeti
 
-| Alan | Seçim |
-|------|--------|
-| Çatı | [Expo](https://expo.dev) SDK ~54, [expo-router](https://docs.expo.dev/router/introduction/) (dosya tabanlı routing) |
-| UI | React 19, React Native 0.81 |
-| Durum ve form | Yerel bileşenler, modallar ve “bottom sheet” tarzı formlar |
-| Güvenli alan | `react-native-safe-area-context` |
-| Animasyon | `react-native-reanimated` |
-| Kalıcı depolama | `@react-native-async-storage/async-storage` |
-| Liste / navigasyon çekmecesi | `@react-navigation/drawer` |
-| Tarih | `date-fns`, `@react-native-community/datetimepicker` |
-| Geri bildirim | `react-native-toast-message` |
-| Geliştirme derlemesi | `expo-dev-client` |
+| Alan | Sürüm / Seçim |
+|------|----------------|
+| Çatı | [Expo SDK](https://docs.expo.dev/versions/latest/) **54** (`expo ~54.0.33`) |
+| Routing | [expo-router](https://docs.expo.dev/router/introduction/) **6** (dosya tabanlı) |
+| UI çekirdeği | **React 19.1.0**, **React Native 0.81.5** |
+| Dil | TypeScript **5.9** |
+| Yeni mimari | Açık (`newArchEnabled: true` — `app.json`) |
+| Geliştirme istemcisi | `expo-dev-client` (Expo Go yerine önerilir) |
 
-`package.json` içindeki `scripts`:
+---
 
-- **`npm run start`** — `expo start`
-- **`npm run android`** / **`npm run ios`** — `expo run:android` / `expo run:ios`
-- **`npm run web`** — web çıktısı
-- **`npm run lint`** — `expo lint` (özellikle `app`, `constants`, `hooks`, `providers`)
+## Gereksinimler
+
+Projeyi yerelde çalıştırmak veya derlemek için aşağıdakiler gerekir:
+
+| Araç | Önerilen sürüm |
+|------|----------------|
+| **Node.js** | 18.x veya 20.x LTS ([Expo SDK 54](https://docs.expo.dev/versions/v54.0.0/) uyumlu) |
+| **npm** | 9+ (Node ile birlikte gelir) |
+| **Git** | Depoyu klonlamak için |
+| **EAS CLI** | `>= 16.28.0` (bulut derlemesi için) |
+
+**Platforma özel (isteğe bağlı, yerel native derleme için):**
+
+- **Android:** Android Studio, JDK 17, Android SDK; emülatör veya USB ile bağlı cihaz
+- **iOS (yalnızca macOS):** Xcode 16+, CocoaPods; simülatör veya fiziksel cihaz
+- **Expo Go:** Hızlı önizleme için kullanılabilir; ancak bu projede `expo-dev-client`, `@react-native-community/datetimepicker` ve diğer native modüller olduğu için **development build** tercih edilmelidir.
+
+---
+
+## Kurulum
+
+Depoyu klonladıktan sonra proje kök dizininde:
+
+```bash
+# 1. Bağımlılıkları yükle (package-lock.json ile sabitlenmiş sürümler)
+npm install
+
+# 2. (İsteğe bağlı) EAS CLI — bulut derlemesi ve dağıtım için
+npm install -g eas-cli
+```
+
+Kurulum sonrası `node_modules/` oluşur; bu klasör `.gitignore` içindedir ve repoya dahil edilmez.
+
+**İlk kez EAS kullanıyorsanız:**
+
+```bash
+eas login          # Expo hesabınızla oturum açın
+eas whoami         # Oturum doğrulama
+```
+
+Proje, `app.json` → `extra.eas.projectId` alanında Expo projesine bağlıdır (`f8b83732-edf6-435c-ad2f-f94f43b11913`).
+
+---
+
+## Bağımlılıklar ve Kütüphaneler
+
+Tüm sürümler `package.json` / `package-lock.json` dosyalarında tanımlıdır. Özet gruplama:
+
+### Çekirdek (React ekosistemi)
+
+| Paket | Sürüm | Rol |
+|-------|-------|-----|
+| `react` | 19.1.0 | UI katmanı |
+| `react-dom` | 19.1.0 | Web hedefi |
+| `react-native` | 0.81.5 | Mobil çalışma zamanı |
+| `react-native-web` | ~0.21.0 | Web uyumluluğu |
+
+### Expo ve routing
+
+| Paket | Sürüm | Rol |
+|-------|-------|-----|
+| `expo` | ~54.0.33 | SDK çekirdeği |
+| `expo-router` | ~6.0.23 | Dosya tabanlı navigasyon |
+| `expo-dev-client` | ~6.0.20 | Geliştirme derlemesi (custom dev client) |
+| `expo-constants` | ~18.0.13 | Uygulama sabitleri |
+| `expo-font` | ~14.0.11 | Font yükleme |
+| `expo-image` | ~3.0.11 | Optimize görsel |
+| `expo-image-picker` | ~17.0.10 | Galeri / kamera seçimi |
+| `expo-splash-screen` | ~31.0.13 | Açılış ekranı |
+| `expo-build-properties` | ~1.0.10 | Native derleme ayarları (ör. Android cleartext) |
+| `expo-linking`, `expo-web-browser`, `expo-haptics`, `expo-blur`, `expo-status-bar`, `expo-system-ui`, `expo-symbols` | SDK 54 uyumlu | Yardımcı Expo modülleri |
+| `@expo/vector-icons` | ^15.0.3 | İkon seti |
+| `@expo/ui` | 0.2.0-beta.9 | Expo UI bileşenleri (beta) |
+
+### Navigasyon
+
+| Paket | Sürüm | Rol |
+|-------|-------|-----|
+| `@react-navigation/native` | ^7.1.8 | Navigasyon çekirdeği |
+| `@react-navigation/drawer` | ^7.9.8 | Yan menü (drawer) |
+| `@react-navigation/bottom-tabs` | ^7.4.0 | Alt sekme desteği |
+| `@react-navigation/elements` | ^2.6.3 | Ortak navigasyon bileşenleri |
+| `react-native-screens` | ~4.16.0 | Native ekran yönetimi |
+| `react-native-safe-area-context` | ~5.6.0 | Çentik / güvenli alan |
+| `react-native-gesture-handler` | ~2.28.0 | Dokunma jestleri |
+| `react-native-reanimated` | ~4.1.1 | Animasyonlar |
+| `react-native-worklets` | 0.5.1 | Reanimated worklet desteği |
+
+### Veri, tarih ve geri bildirim
+
+| Paket | Sürüm | Rol |
+|-------|-------|-----|
+| `@react-native-async-storage/async-storage` | 2.2.0 | JWT ve oturum kalıcılığı |
+| `date-fns` | ^4.1.0 | Tarih biçimlendirme |
+| `@react-native-community/datetimepicker` | 8.4.4 | Tarih / saat seçici |
+| `react-native-toast-message` | ^2.3.3 | Başarı / hata bildirimleri |
+| `react-native-svg` | 15.12.1 | SVG çizim |
+
+### Geliştirme bağımlılıkları (`devDependencies`)
+
+| Paket | Sürüm | Rol |
+|-------|-------|-----|
+| `typescript` | ~5.9.2 | Tip denetimi |
+| `@types/react` | ~19.1.0 | React tip tanımları |
+| `eslint` | ^9.25.0 | Kod kalitesi |
+| `eslint-config-expo` | ~10.0.0 | Expo ESLint kuralları |
+
+### npm script’leri
+
+| Komut | Açıklama |
+|-------|----------|
+| `npm run start` | Metro bundler’ı başlatır (`expo start`) |
+| `npm run android` | Android’de yerel derleme ve çalıştırma (`expo run:android`) |
+| `npm run ios` | iOS’ta yerel derleme ve çalıştırma (`expo run:ios`) |
+| `npm run web` | Web hedefinde geliştirme sunucusu |
+| `npm run lint` | ESLint (`app`, `constants`, `hooks`, `providers`) |
 
 ---
 
 ## Projeyi Çalıştırma
 
-1. Bağımlılıklar: `npm install`
-2. Geliştirme sunucusu: `npx expo start`
-3. Cihaz veya emülatorde Expo Go ya da **development build** ile açın (native modüller için dev client önerilir).
+### 1. Geliştirme sunucusu
 
-Üretim / önizleme derlemesi için [EAS Build](https://docs.expo.dev/build/introduction/) kullanılabilir (`eas.json` yapılandırması repoda mevcuttur).
+```bash
+npm install          # henüz yapılmadıysa
+npm run start        # veya: npx expo start
+```
+
+Metro açıldıktan sonra:
+
+- **`a`** — Android emülatör / cihaz
+- **`i`** — iOS simülatör (macOS)
+- **`w`** — web tarayıcı
+- QR kod — fiziksel cihazda **development build** ile tarama
+
+### 2. Development build (önerilen)
+
+Native modüller (`datetimepicker`, `reanimated`, `dev-client` vb.) nedeniyle **Expo Go yerine** önce bir development build alınmalıdır.
+
+**Yerel derleme (Android Studio / Xcode kuruluysa):**
+
+```bash
+npm run android      # android/ klasörünü oluşturur ve APK derler
+npm run ios          # ios/ klasörünü oluşturur ve simülatörde açar
+```
+
+`android/` ve `ios/` klasörleri `.gitignore` içindedir; `expo run:*` komutları gerektiğinde `prebuild` ile üretir.
+
+**EAS ile development build (bulut):**
+
+```bash
+eas build --profile development --platform android
+# veya
+eas build --profile development --platform ios
+```
+
+Derleme tamamlanınca cihaza yükleyin; ardından `npm run start` ile Metro’ya bağlanın.
+
+### 3. Web (sınırlı)
+
+```bash
+npm run web
+```
+
+Ana hedef mobil; web yalnızca hızlı UI kontrolü içindir.
+
+### 4. Lint
+
+```bash
+npm run lint
+```
+
+---
+
+## EAS Build
+
+Bulut üzerinde imzalı APK / AAB / IPA almak için [EAS Build](https://docs.expo.dev/build/introduction/) kullanılır. Yapılandırma `eas.json` dosyasındadır.
+
+### Ön koşullar
+
+1. [Expo](https://expo.dev) hesabı
+2. Global veya proje içi EAS CLI: `npm install -g eas-cli`
+3. Oturum: `eas login`
+4. Proje zaten `app.json` içindeki `projectId` ile EAS’a bağlı
+
+### Derleme profilleri (`eas.json`)
+
+| Profil | Amaç | Dağıtım |
+|--------|------|---------|
+| **development** | `expo-dev-client` içeren geliştirme APK/IPA | `internal` |
+| **preview** | Test / QA için üretime yakın derleme | `internal` |
+| **production** | Mağaza veya canlı dağıtım | Mağaza; `autoIncrement: true` ile sürüm artışı |
+
+### Yaygın komutlar
+
+```bash
+# Android — geliştirme (dev client)
+eas build --profile development --platform android
+
+# Android — önizleme / test APK veya AAB
+eas build --profile preview --platform android
+
+# Android — üretim (Play Store için genelde AAB)
+eas build --profile production --platform android
+
+# iOS — aynı profiller
+eas build --profile preview --platform ios
+eas build --profile production --platform ios
+
+# Her iki platform aynı anda
+eas build --profile production --platform all
+```
+
+### Derleme sonrası
+
+- Derleme durumu: [expo.dev](https://expo.dev) → proje → **Builds**
+- CLI ile indirme: `eas build:list` veya tamamlanan build sayfasındaki bağlantı
+- Dahili dağıtım: `eas build` çıktısındaki QR / indirme linki ile test cihazlarına yükleme
+
+### Mağazaya gönderim (isteğe bağlı)
+
+```bash
+eas submit --platform android --profile production
+eas submit --platform ios --profile production
+```
+
+İlk üretim derlemesinde EAS, Android keystore ve iOS sertifikalarını oluşturmayı veya mevcut olanları yüklemeyi sorar; adımları CLI sihirbazı yönlendirir.
+
+### Uygulama kimlikleri (`app.json`)
+
+| Platform | Alan | Değer |
+|----------|------|-------|
+| Android | `android.package` | `turksoy.medikal.mobile` |
+| iOS | `ios.bundleIdentifier` | `com.turksoymedikal.app` |
+| Uygulama adı | `name` | Türksoy Medikal |
+| Slug | `slug` | `turksoy-medikal-mobile` |
 
 ---
 
@@ -243,8 +461,10 @@ Giriş: `POST /api/account/login` — detay **`AuthProvider`** içinde sabit **`
 
 ## Yapılandırma Dosyaları
 
-- **`app.json`**: Expo uygulama adı, paket kimlikleri (`com.medicalmobil.app`), ikonlar, splash, `expo-router`, `typedRoutes` deneyi vb.
-- **`eas.json`**: `development`, `preview`, `production` derleme profilleri (`internal` dağıtım, production’da otomatik sürüm artışı seçenekleri).
+- **`package.json`** / **`package-lock.json`**: Bağımlılık sürümleri ve npm script’leri (yukarıdaki [Bağımlılıklar](#bağımlılıklar-ve-kütüphaneler) bölümüne bakın).
+- **`app.json`**: Expo uygulama adı, paket kimlikleri, ikonlar, splash, `expo-router`, `typedRoutes`, EAS `projectId` vb.
+- **`eas.json`**: `development`, `preview`, `production` derleme profilleri ([EAS Build](#eas-build) bölümüne bakın).
+- **`tsconfig.json`**: TypeScript; `@/*` path alias’ı proje köküne işaret eder.
 
 ---
 

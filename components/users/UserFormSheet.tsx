@@ -52,12 +52,14 @@ export function UserFormSheet({
       transparent
       visible={visible}
       animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'}
       onRequestClose={() => {
         if (!saving) onClose();
       }}>
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}>
         <Pressable style={styles.backdrop} disabled={saving} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>

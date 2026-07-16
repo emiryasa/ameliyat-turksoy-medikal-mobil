@@ -49,6 +49,7 @@ export default function MedikalHastane() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   } = useMedikalHastane();
 
   function closeSheet() {
@@ -77,7 +78,7 @@ export default function MedikalHastane() {
                   style={styles.clearFiltersBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Filtreleri temizle">
-                  <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
                 </Pressable>
               ) : null}
               <Pressable
@@ -173,6 +174,7 @@ export default function MedikalHastane() {
           if (creating) addRow(row);
           else patchRow(row);
         }}
+        onDeleted={removeRow}
       />
     </SafeAreaView>
   );

@@ -169,6 +169,10 @@ export function useMarka() {
     });
   }
 
+  function removeRow(id: number) {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+  }
+
   return {
     rows,
     loading,
@@ -186,5 +190,6 @@ export function useMarka() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   };
 }

@@ -456,10 +456,12 @@ export default function SistemSirketTanimlari() {
         transparent
         visible={filterSheet != null}
         animationType="slide"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setFilterSheet(null)}>
         <KeyboardAvoidingView
           style={styles.filterKav}
-          behavior={Platform.select({ ios: 'padding', android: 'height' })}>
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={styles.filterBackdrop} onPress={() => setFilterSheet(null)} />
           <View style={[styles.filterPanel, { paddingBottom: 20 + insets.bottom }]}>
             <View style={styles.filterPanelHandle} />
@@ -626,6 +628,8 @@ export default function SistemSirketTanimlari() {
       <Modal
         visible={companyEditorOpen}
         animationType="slide"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         presentationStyle="pageSheet"
         onRequestClose={() => {
           if (!companySaving) setCompanyEditorOpen(false);

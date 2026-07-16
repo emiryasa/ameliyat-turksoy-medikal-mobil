@@ -48,6 +48,7 @@ export default function MedikalUrunTipi() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   } = useMedikalUrunTipi();
 
   function closeSheet() {
@@ -76,7 +77,7 @@ export default function MedikalUrunTipi() {
                   style={styles.clearFiltersBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Filtreleri temizle">
-                  <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
                 </Pressable>
               ) : null}
               <Pressable
@@ -171,6 +172,7 @@ export default function MedikalUrunTipi() {
           if (creating) addRow(row);
           else patchRow(row);
         }}
+        onDeleted={removeRow}
       />
     </SafeAreaView>
   );

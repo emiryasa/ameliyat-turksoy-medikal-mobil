@@ -28,7 +28,7 @@ export default function FaturaEsleme() {
     openSheet, closeSheet,
     hastaneResults, hastanePrefetching,
     formOpen, formMode, form, setForm,
-    saving, saveFatura,
+    saving, saveFatura, deletingFatura, deleteFatura,
     openFormCreate, openFormEdit, closeForm,
     savingNewEsleme, savingEslemeDetail, deletingEsleme,
     saveNewEsleme, updateEslemeRow, deleteEslemeRow,
@@ -57,7 +57,7 @@ export default function FaturaEsleme() {
                   style={styles.clearFiltersBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Filtreleri temizle">
-                  <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
                 </Pressable>
               ) : null}
               <Pressable
@@ -120,7 +120,7 @@ export default function FaturaEsleme() {
           renderItem={({ item }) => (
             <FaturaCard
               item={item}
-              onPress={openFormEdit}
+              onPress={openSheet}
               onPressEsleme={openSheet}
             />
           )}
@@ -188,6 +188,10 @@ export default function FaturaEsleme() {
           onSaveNew={saveNewEsleme}
           onUpdate={updateEslemeRow}
           onDelete={deleteEslemeRow}
+          onEditFatura={(fatura) => {
+            closeSheet();
+            setTimeout(() => openFormEdit(fatura), 120);
+          }}
         />
 
         {/* Fatura Form (Create / Edit) */}
@@ -198,7 +202,9 @@ export default function FaturaEsleme() {
           setForm={setForm}
           onClose={closeForm}
           onSave={saveFatura}
+          onDelete={deleteFatura}
           saving={saving}
+          deleting={deletingFatura}
           hastaneResults={hastaneResults}
           hastanePrefetching={hastanePrefetching}
         />

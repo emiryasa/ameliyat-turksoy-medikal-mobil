@@ -72,9 +72,11 @@ export type EslemeOpRow = {
   OpId: number;
   OpDocNo?: string;
   OpStartDate?: string;
+  OpHospitalName?: string;
   OpPatientFirstName?: string;
   OpPatientLastName?: string;
   OpPatientIdentityNo?: string;
+  OpStatus?: number;
   ExpenseAmount?: number;
   RowGuid?: string;
   CreatedBy?: string;

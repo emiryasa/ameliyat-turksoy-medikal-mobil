@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -583,19 +584,31 @@ export default function FizikselDurumTanimlari() {
               contentContainerStyle={styles.listContentWithFab}
               ItemSeparatorComponent={() => <View style={styles.sep} />}
               renderItem={({ item }) => (
-                <Pressable style={styles.row} onPress={() => openStatusEditor(item)} accessibilityRole="button">
-                  <View style={styles.rowLeft}>
-                    <Text style={styles.code}>{item.code || '-'}</Text>
-                    <Text style={styles.name}>{item.name || '-'}</Text>
-                    <Text style={styles.metaLine}>Grup: {item.groupCode || '-'}</Text>
+                <Pressable
+                  style={({ pressed }) => [styles.listRowCard, pressed && styles.listRowCardPressed]}
+                  onPress={() => openStatusEditor(item)}
+                  accessibilityRole="button">
+                  <View style={styles.rowBody}>
+                    <View style={styles.rowLeft}>
+                      <Text style={styles.code}>{item.code || '-'}</Text>
+                      <Text style={styles.name}>{item.name || '-'}</Text>
+                      <Text style={styles.metaLine}>Grup: {item.groupCode || '-'}</Text>
+                    </View>
+                    <View style={styles.rowRightCol}>
+                      {item.orderNo != null ? (
+                        <Text style={styles.orderPill}>Sıra {item.orderNo}</Text>
+                      ) : null}
+                      <Text style={[styles.badge, item.isActive ? styles.badgeActive : styles.badgeInactive]}>
+                        {item.isActive ? 'Aktif' : 'Pasif'}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={styles.rowRightCol}>
-                    {item.orderNo != null ? (
-                      <Text style={styles.orderPill}>Sıra {item.orderNo}</Text>
-                    ) : null}
-                    <Text style={[styles.badge, item.isActive ? styles.badgeActive : styles.badgeInactive]}>
-                      {item.isActive ? 'Aktif' : 'Pasif'}
-                    </Text>
+                  <View style={styles.rowFooter}>
+                    <View style={styles.footerAction}>
+                      <MaterialIcons name="edit" size={14} color={PRIMARY} />
+                      <Text style={styles.footerActionText}>Düzenle</Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={18} color={MUTED} />
                   </View>
                 </Pressable>
               )}
@@ -648,21 +661,33 @@ export default function FizikselDurumTanimlari() {
               contentContainerStyle={styles.listContentWithFab}
               ItemSeparatorComponent={() => <View style={styles.sep} />}
               renderItem={({ item }) => (
-                <Pressable style={styles.row} onPress={() => openActionEditor(item)} accessibilityRole="button">
-                  <View style={styles.rowLeft}>
-                    <Text style={styles.code}>{item.code || '-'}</Text>
-                    <Text style={styles.name}>{item.name || '-'}</Text>
-                    {item.groupCode ? (
-                      <Text style={styles.metaLine}>Grup: {item.groupCode}</Text>
-                    ) : null}
+                <Pressable
+                  style={({ pressed }) => [styles.listRowCard, pressed && styles.listRowCardPressed]}
+                  onPress={() => openActionEditor(item)}
+                  accessibilityRole="button">
+                  <View style={styles.rowBody}>
+                    <View style={styles.rowLeft}>
+                      <Text style={styles.code}>{item.code || '-'}</Text>
+                      <Text style={styles.name}>{item.name || '-'}</Text>
+                      {item.groupCode ? (
+                        <Text style={styles.metaLine}>Grup: {item.groupCode}</Text>
+                      ) : null}
+                    </View>
+                    <View style={styles.rowRightCol}>
+                      {item.orderNo != null ? (
+                        <Text style={styles.orderPill}>Sıra {item.orderNo}</Text>
+                      ) : null}
+                      <Text style={[styles.badge, item.isActive ? styles.badgeActive : styles.badgeInactive]}>
+                        {item.isActive ? 'Aktif' : 'Pasif'}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={styles.rowRightCol}>
-                    {item.orderNo != null ? (
-                      <Text style={styles.orderPill}>Sıra {item.orderNo}</Text>
-                    ) : null}
-                    <Text style={[styles.badge, item.isActive ? styles.badgeActive : styles.badgeInactive]}>
-                      {item.isActive ? 'Aktif' : 'Pasif'}
-                    </Text>
+                  <View style={styles.rowFooter}>
+                    <View style={styles.footerAction}>
+                      <MaterialIcons name="edit" size={14} color={PRIMARY} />
+                      <Text style={styles.footerActionText}>Düzenle</Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={18} color={MUTED} />
                   </View>
                 </Pressable>
               )}
@@ -695,6 +720,8 @@ export default function FizikselDurumTanimlari() {
         visible={filterSheet != null}
         transparent
         animationType="fade"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setFilterSheet(null)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setFilterSheet(null)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
@@ -703,7 +730,7 @@ export default function FizikselDurumTanimlari() {
                 {filterSheet === 'status' ? 'Durum filtreleri' : 'Hareket filtreleri'}
               </Text>
               <Pressable onPress={() => setFilterSheet(null)} style={styles.modalCloseBtn}>
-                <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
               </Pressable>
             </View>
             <ScrollView
@@ -846,6 +873,8 @@ export default function FizikselDurumTanimlari() {
         visible={statusEditorOpen}
         transparent
         animationType="fade"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setStatusEditorOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setStatusEditorOpen(false)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
@@ -902,6 +931,8 @@ export default function FizikselDurumTanimlari() {
         visible={actionEditorOpen}
         transparent
         animationType="fade"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setActionEditorOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setActionEditorOpen(false)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
@@ -1144,18 +1175,35 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   sep: { height: 8 },
-  row: {
+  listRowCard: {
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
     backgroundColor: '#FCFDFF',
+    overflow: 'hidden',
+  },
+  listRowCardPressed: { opacity: 0.92 },
+  rowBody: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 10,
   },
+  rowFooter: {
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: BORDER,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  footerAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  footerActionText: { color: PRIMARY, fontSize: 13, fontWeight: '800' },
   rowLeft: { flex: 1, minWidth: 0 },
   rowRightCol: { alignItems: 'flex-end', gap: 6 },
   code: { color: PRIMARY, fontSize: 12, fontWeight: '900' },

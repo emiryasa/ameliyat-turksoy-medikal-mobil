@@ -6,10 +6,12 @@ import {
   PRIMARY,
   TEXT,
 } from '@/components/fatura-esleme/constants';
+import { EditableSheetHeaderTrailing } from '@/components/common/EditableSheetHeaderTrailing';
 import type { MedHospitalListResponse } from '@/components/medikal-hastane/types';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
@@ -26,6 +28,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { apiPostJson, apiPutJson, assertSucceded, UnauthorizedError } from '@/utils/api';
+import { apiDeleteDataRow } from '@/utils/dataEntityDelete';
 import { showErrorToast, showSuccessToast } from '@/utils/toast';
 
 import { DOCTOR_TITLE_OPTIONS } from './constants';
@@ -46,6 +49,7 @@ type Props = {
   doctor: MedDoctorRow | null;
   onClose: () => void;
   onSaved: (row: MedDoctorRow) => void;
+  onDeleted: (id: number) => void;
 };
 
 function normalizeTitle(t: number | null | undefined): 1 | 2 | 3 {
@@ -53,9 +57,10 @@ function normalizeTitle(t: number | null | undefined): 1 | 2 | 3 {
   return 1;
 }
 
-export function MedDoctorDetailSheet({ visible, mode, doctor, onClose, onSaved }: Props) {
+export function MedDoctorDetailSheet({ visible, mode, doctor, onClose, onSaved, onDeleted }: Props) {
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [draft, setDraft] = useState<MedDoctorRow | null>(null);
 
   const [hospitalPickVisible, setHospitalPickVisible] = useState(false);
@@ -141,15 +146,44 @@ export function MedDoctorDetailSheet({ visible, mode, doctor, onClose, onSaved }
 
   function requestCloseMain() {
     if (hospitalPickVisible) {
-      setHospitalPickVisible(false);
+      closeHospitalPicker();
       return;
     }
     onClose();
   }
 
+  async function executeDelete(recordId: number) {
+    if (deleting || saving) return;
+    setDeleting(true);
+    try {
+      await apiDeleteDataRow('MedDoctor', recordId);
+      onDeleted(recordId);
+      showSuccessToast({ title: 'Silindi', message: 'Doktor kaydı silindi.' });
+      onClose();
+    } catch (e) {
+      if (e instanceof UnauthorizedError) return;
+      showErrorToast({
+        title: 'Hata',
+        message: e instanceof Error ? e.message : 'Silinemedi.',
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function promptDelete() {
+    if (mode !== 'edit' || !doctor) return;
+    const label =
+      `${doctor.code} ${doctor.firstName} ${doctor.lastName}`.trim() || `#${doctor.id}`;
+    Alert.alert('Kaydı sil', `"${label}" kaydı kalıcı olarak silinecek. Emin misiniz?`, [
+      { text: 'İptal', style: 'cancel' },
+      { text: 'Sil', style: 'destructive', onPress: () => void executeDelete(doctor.id) },
+    ]);
+  }
+
   async function save() {
     const current = draft ?? (mode === 'create' ? emptyMedDoctorRow() : doctor);
-    if (!current || saving) return;
+    if (!current || saving || deleting) return;
 
     if (current.title !== 1 && current.title !== 2 && current.title !== 3) {
       showErrorToast({ title: 'Eksik bilgi', message: 'Ünvan seçin.' });
@@ -260,44 +294,36 @@ export function MedDoctorDetailSheet({ visible, mode, doctor, onClose, onSaved }
   }
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={requestCloseMain}>
+    <Modal transparent visible={visible} animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={requestCloseMain}>
       <View style={styles.modalRoot}>
         <KeyboardAvoidingView
           style={styles.keyboardAvoid}
-          behavior={Platform.select({ ios: 'padding', android: 'height' })}>
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={styles.backdrop} onPress={requestCloseMain} />
 
           <View style={[styles.sheet, { paddingBottom: 12 + insets.bottom }]}>
             <View style={styles.handle} />
 
             <View style={styles.header}>
-              <View style={styles.headerLeft}>
-                <MaterialIcons name="badge" size={18} color={PRIMARY} />
-                <Text style={styles.headerTitle} numberOfLines={1}>
-                  {mode === 'create' ? 'Yeni doktor' : 'Doktor düzenle'}
-                </Text>
-              </View>
-              <View style={styles.headerActions}>
-                <Pressable
-                  onPress={save}
-                  disabled={saving}
-                  style={[styles.headerBtn, styles.headerBtnPrimary]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Kaydet">
-                  {saving ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <MaterialIcons name="save" size={18} color="#FFFFFF" />
-                  )}
-                </Pressable>
-                <Pressable
-                  onPress={requestCloseMain}
-                  style={[styles.headerBtn, styles.headerBtnGhost]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Kapat">
-                  <MaterialIcons name="close" size={18} color={MUTED} />
-                </Pressable>
-              </View>
+              <Pressable
+                onPress={requestCloseMain}
+                style={styles.headerBackBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Geri">
+                <MaterialIcons name="arrow-back" size={20} color={PRIMARY} />
+              </Pressable>
+              <Text style={styles.headerTitleCenter} numberOfLines={1}>
+                {mode === 'create' ? 'Yeni doktor' : 'Doktor düzenle'}
+              </Text>
+              <EditableSheetHeaderTrailing
+                showDelete={mode === 'edit'}
+                saving={saving}
+                deleting={deleting}
+                onPressDelete={promptDelete}
+                onPressSave={save}
+              />
             </View>
 
             <ScrollView
@@ -400,13 +426,17 @@ export function MedDoctorDetailSheet({ visible, mode, doctor, onClose, onSaved }
             <Pressable style={styles.hospitalDim} onPress={closeHospitalPicker} />
             <View style={[styles.hospitalSheet, { paddingBottom: 16 + insets.bottom }]}>
               <View style={styles.hospitalSheetHeader}>
-                <Text style={styles.hospitalSheetTitle}>Hastane seç</Text>
                 <Pressable
                   onPress={closeHospitalPicker}
-                  hitSlop={8}
-                  accessibilityRole="button">
-                  <MaterialIcons name="close" size={22} color={MUTED} />
+                  style={styles.headerBackBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Geri">
+                  <MaterialIcons name="arrow-back" size={20} color={PRIMARY} />
                 </Pressable>
+                <Text style={styles.hospitalSheetTitleCenter} numberOfLines={1}>
+                  Hastane seç
+                </Text>
+                <View style={styles.headerBalanceSpacer} />
               </View>
               <View style={styles.hospitalSearch}>
                 <MaterialIcons name="search" size={18} color={MUTED} />
@@ -499,23 +529,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingBottom: 14,
+    gap: 8,
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  headerTitle: { color: TEXT, fontSize: 16, fontWeight: '900', flex: 1 },
-  headerActions: { flexDirection: 'row', gap: 8 },
-  headerBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  headerBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerBtnPrimary: { backgroundColor: PRIMARY },
-  headerBtnGhost: { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: BORDER },
+  headerTitleCenter: {
+    flex: 1,
+    color: TEXT,
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'center',
+    minWidth: 0,
+  },
+  headerBalanceSpacer: { width: 36, height: 36 },
   body: { flex: 1 },
   bodyContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
   metaLine: { color: MUTED, fontSize: 12, fontWeight: '700', marginBottom: 12 },
@@ -598,13 +634,20 @@ const styles = StyleSheet.create({
   hospitalSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    gap: 8,
+    paddingHorizontal: 12,
     paddingBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
   },
-  hospitalSheetTitle: { fontSize: 17, fontWeight: '900', color: TEXT },
+  hospitalSheetTitleCenter: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '900',
+    color: TEXT,
+    textAlign: 'center',
+    minWidth: 0,
+  },
   hospitalSearch: {
     flexDirection: 'row',
     alignItems: 'center',

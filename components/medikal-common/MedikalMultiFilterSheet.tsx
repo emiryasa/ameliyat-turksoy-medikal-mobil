@@ -49,10 +49,12 @@ export function MedikalMultiFilterSheet<T extends Record<string, string>>({
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal transparent visible={visible} animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.kav}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}>
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}>
           <View style={styles.handle} />

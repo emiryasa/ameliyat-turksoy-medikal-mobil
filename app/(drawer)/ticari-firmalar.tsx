@@ -836,6 +836,8 @@ export default function TicariFirmalar() {
       <Modal
         visible={formOpen}
         animationType="slide"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         presentationStyle="pageSheet"
         onRequestClose={() => {
           if (pickerOpen != null) setPickerOpen(null);
@@ -1172,10 +1174,15 @@ export default function TicariFirmalar() {
               <Pressable style={styles.pickerBackdrop} onPress={() => setPickerOpen(null)} />
               <View style={[styles.pickerSheet, { paddingBottom: 12 + insets.bottom }]}>
                 <View style={styles.pickerSheetHeader}>
-                  <Text style={styles.pickerSheetTitle}>{pickerTitle(pickerOpen)}</Text>
-                  <Pressable onPress={() => setPickerOpen(null)} accessibilityRole="button">
-                    <MaterialIcons name="close" size={24} color={TEXT} />
+                  <Pressable
+                    onPress={() => setPickerOpen(null)}
+                    style={styles.pickerSheetBackBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Geri">
+                    <MaterialIcons name="arrow-back" size={22} color={TEXT} />
                   </Pressable>
+                  <Text style={styles.pickerSheetTitle}>{pickerTitle(pickerOpen)}</Text>
+                  <View style={styles.pickerHeaderSpacer} />
                 </View>
                 <TextInput
                   value={pickerQuery}
@@ -1416,13 +1423,27 @@ const styles = StyleSheet.create({
   pickerSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
   },
-  pickerSheetTitle: { fontSize: 17, fontWeight: '900', color: TEXT, flex: 1 },
+  pickerSheetBackBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerSheetTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: TEXT,
+    flex: 1,
+    textAlign: 'center',
+    minWidth: 0,
+  },
+  pickerHeaderSpacer: { width: 36, height: 36 },
   pickerSearch: {
     marginHorizontal: 16,
     marginTop: 12,

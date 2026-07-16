@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BORDER, CARD, MUTED, PRIMARY, TEXT } from './constants';
 import type { AmeliyatRow } from './types';
@@ -9,16 +9,21 @@ import { badgePalette, formatTrShortDate } from './utils';
 type Props = {
   item: AmeliyatRow;
   onPress: (item: AmeliyatRow) => void;
+  onToggleApproval: (item: AmeliyatRow) => void;
+  approvalBusy: boolean;
 };
 
-export function OperasyonCard({ item, onPress }: Props) {
+export function OperasyonCard({ item, onPress, onToggleApproval, approvalBusy }: Props) {
   const p = badgePalette(item.statusCode);
+  const canEdit = (item.statusCode ?? 20) < 30;
+  const canToggleApproval = item.statusCode === 20 || item.statusCode === 30;
+  const isApproved = item.statusCode === 30;
   return (
     <Pressable
       onPress={() => onPress(item)}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       accessibilityRole="button"
-      accessibilityLabel={`${item.hastane}, düzenle`}>
+      accessibilityLabel={`${item.hastane}, ${canEdit ? 'düzenle' : 'onaylı kayıt'}`}>
       <View style={styles.cardTop}>
         <View style={styles.cardTitleWrap}>
           <Text style={styles.cardTitle} numberOfLines={1}>
@@ -58,17 +63,49 @@ export function OperasyonCard({ item, onPress }: Props) {
           </Text>
         </View>
         <View style={styles.kvWide}>
-          <Text style={styles.k}>Operasyon Öncesi Not</Text>
+          <Text style={styles.k}>Operasyon Not</Text>
           <Text style={styles.v} numberOfLines={2}>{item.opOncesiNot || '-'}</Text>
         </View>
       </View>
 
       <View style={styles.footer}>
+        {canToggleApproval ? (
+          <Pressable
+            onPress={(event) => {
+              event.stopPropagation();
+              onToggleApproval(item);
+            }}
+            disabled={approvalBusy}
+            style={({ pressed }) => [
+              styles.approvalButton,
+              isApproved ? styles.unapproveButton : styles.approveButton,
+              (pressed || approvalBusy) && styles.actionPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={isApproved ? 'Operasyon onayını kaldır' : 'Operasyonu onayla'}>
+            {approvalBusy ? (
+              <ActivityIndicator size="small" color={isApproved ? '#B45309' : '#FFFFFF'} />
+            ) : (
+              <MaterialIcons
+                name={isApproved ? 'undo' : 'check-circle'}
+                size={16}
+                color={isApproved ? '#B45309' : '#FFFFFF'}
+              />
+            )}
+            <Text style={[styles.approvalButtonText, isApproved ? styles.unapproveButtonText : null]}>
+              {isApproved ? 'Onayı Kaldır' : 'Onayla'}
+            </Text>
+          </Pressable>
+        ) : (
+          <View />
+        )}
         <View style={styles.footerAction}>
-          <MaterialIcons name="edit" size={14} color={PRIMARY} />
-          <Text style={styles.footerActionText}>Düzenle</Text>
+          <MaterialIcons name={canEdit ? 'edit' : 'lock'} size={14} color={canEdit ? PRIMARY : MUTED} />
+          <Text style={[styles.footerActionText, !canEdit ? styles.footerLockedText : null]}>
+            {canEdit ? 'Düzenle' : 'Düzenlenemez'}
+          </Text>
+          <MaterialIcons name="chevron-right" size={18} color={MUTED} />
         </View>
-        <MaterialIcons name="chevron-right" size={18} color={MUTED} />
       </View>
     </Pressable>
   );
@@ -112,4 +149,23 @@ const styles = StyleSheet.create({
   },
   footerAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   footerActionText: { color: PRIMARY, fontSize: 13, fontWeight: '800' },
+  footerLockedText: { color: MUTED },
+  approvalButton: {
+    minHeight: 34,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  approveButton: { backgroundColor: PRIMARY },
+  unapproveButton: {
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  approvalButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  unapproveButtonText: { color: '#B45309' },
+  actionPressed: { opacity: 0.65 },
 });

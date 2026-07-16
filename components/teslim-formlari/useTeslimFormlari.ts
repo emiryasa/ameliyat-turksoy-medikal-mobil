@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { MedInvoiceResponse, MedInvoiceRow } from '@/components/ameliyat-esleme/types';
-import { apiPostJson, apiPutJson, assertSucceded, UnauthorizedError } from '@/utils/api';
+import { apiDeleteJson, apiPostJson, apiPutJson, assertSucceded, UnauthorizedError } from '@/utils/api';
+import { apiDeleteDataRow } from '@/utils/dataEntityDelete';
 import { showErrorToast, showSuccessToast } from '@/utils/toast';
 
 import { EMPTY_TESLIM_FILTERS } from './constants';
@@ -121,6 +122,7 @@ export function useTeslimFormlari() {
   const [faturaBelgeNo, setFaturaBelgeNo] = useState('');
   const [linking, setLinking] = useState(false);
   const [savingMaster, setSavingMaster] = useState(false);
+  const [deletingMaster, setDeletingMaster] = useState(false);
 
   const [detailLine, setDetailLine] = useState<MedDeliveryDApiRow | null>(null);
   const [detailBelgeNo, setDetailBelgeNo] = useState('');
@@ -291,7 +293,7 @@ export function useTeslimFormlari() {
   }
 
   async function saveMaster() {
-    if (!selectedTeslim || savingMaster) return;
+    if (!selectedTeslim || savingMaster || deletingMaster) return;
     setSavingMaster(true);
     try {
       const body = {
@@ -325,6 +327,23 @@ export function useTeslimFormlari() {
       showErrorToast({ title: 'Hata', message: e instanceof Error ? e.message : 'Kaydedilemedi.' });
     } finally {
       setSavingMaster(false);
+    }
+  }
+
+  async function deleteMaster() {
+    if (!selectedTeslim || deletingMaster || savingMaster) return;
+    const masterId = selectedTeslim.id;
+    setDeletingMaster(true);
+    try {
+      await apiDeleteDataRow('MedDeliveryM', masterId);
+      setRows((prev) => prev.filter((r) => r.id !== masterId));
+      showSuccessToast({ title: 'Silindi', message: 'Teslim formu silindi.' });
+      closeSheet();
+    } catch (e) {
+      if (e instanceof UnauthorizedError) return;
+      showErrorToast({ title: 'Hata', message: e instanceof Error ? e.message : 'Silinemedi.' });
+    } finally {
+      setDeletingMaster(false);
     }
   }
 
@@ -433,8 +452,8 @@ export function useTeslimFormlari() {
     const removedId = detailLine.Id;
     setDeletingLine(true);
     try {
-      const resp = await apiPostJson<{ Succeded?: boolean; Message?: string }>(
-        `/api/Data/MedDeliveryD/${detailLine.Id}/delete`,
+      const resp = await apiDeleteJson<{ Succeded?: boolean; Message?: string }>(
+        `/api/Data/MedDeliveryD/${detailLine.Id}`,
         {}
       );
       assertSucceded(resp);
@@ -487,6 +506,8 @@ export function useTeslimFormlari() {
     closeSheet,
     saveMaster,
     savingMaster,
+    deleteMaster,
+    deletingMaster,
     deliveryLines,
     loadingLines,
     invoices,

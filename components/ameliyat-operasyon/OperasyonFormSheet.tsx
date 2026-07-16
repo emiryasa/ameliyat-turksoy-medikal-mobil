@@ -3,6 +3,7 @@ import { BlurView } from 'expo-blur';
 import React from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -18,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 
+import { EditableSheetHeaderTrailing } from '@/components/common/EditableSheetHeaderTrailing';
 import { toastConfig, toastTopOffset } from '@/utils/toast';
 import { BORDER, CARD, MUTED, PRIMARY, TEXT } from './constants';
 import { DatePickerOverlay } from './DatePickerOverlay';
@@ -57,7 +59,7 @@ function SelectionChipsRow({
             {d.name}
           </Text>
           <Pressable onPress={() => onRemove(d.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Kaldır">
-            <MaterialIcons name="close" size={16} color="#FFFFFF" />
+            <MaterialIcons name="remove" size={16} color="#FFFFFF" />
           </Pressable>
         </View>
       ))}
@@ -88,7 +90,12 @@ type Props = {
   onFormPickerConfirm: (key: FormPickerKey, value: Date) => void;
   openFormPicker: (key: FormPickerKey) => void;
   saving: boolean;
+  deletingOp: boolean;
   onSave: () => void;
+  onDeleteOperation: () => void;
+  approvalBusy: boolean;
+  onApprove: () => void;
+  onToggleApproval: (row: AmeliyatRow) => void;
   // select overlay
   selectOpen: { table?: SearchTable; field?: string; title: string; multi: boolean } | null;
   setSelectOpen: React.Dispatch<React.SetStateAction<{ table?: SearchTable; field?: string; title: string; multi: boolean } | null>>;
@@ -97,7 +104,8 @@ type Props = {
   selectResults: SearchItem[];
   selectError: string | null;
   prefetching: boolean;
-  openSelect: (table: SearchTable, title: string, multi: boolean) => void;
+  openSelect: (table: SearchTable, title: string, multi: boolean, field?: string) => void;
+  retrySelect: () => void;
   handleSelectItem: (it: SearchItem) => void;
   isItemSelected: (it: SearchItem) => boolean;
   // detail edit
@@ -130,7 +138,12 @@ export function OperasyonFormSheet({
   onFormPickerConfirm,
   openFormPicker,
   saving,
+  deletingOp,
   onSave,
+  onDeleteOperation,
+  approvalBusy,
+  onApprove,
+  onToggleApproval,
   selectOpen,
   setSelectOpen,
   selectQuery,
@@ -139,6 +152,7 @@ export function OperasyonFormSheet({
   selectError,
   prefetching,
   openSelect,
+  retrySelect,
   handleSelectItem,
   isItemSelected,
   detailEdit,
@@ -154,6 +168,7 @@ export function OperasyonFormSheet({
   const insets = useSafeAreaInsets();
   const [imageCache, setImageCache] = React.useState<Record<string, string>>({});
   const [previewUri, setPreviewUri] = React.useState<string | null>(null);
+  const isReadOnly = editing != null && (editing.statusCode ?? 20) >= 30;
 
   React.useEffect(() => {
     if (!visible) return;
@@ -186,31 +201,141 @@ export function OperasyonFormSheet({
     };
   }, [form.images, imageCache, visible]);
 
+  function promptDeleteOperation() {
+    if (!editing) return;
+    const label =
+      [form.belgeNo.trim(), form.hospital?.name].filter(Boolean).join(' · ') ||
+      `Kayıt #${editing.opId}`;
+    Alert.alert(
+      'Kaydı sil',
+      `"${label}" operasyon kaydı kalıcı olarak silinecek. Emin misiniz?`,
+      [
+        { text: 'İptal', style: 'cancel' },
+        { text: 'Sil', style: 'destructive', onPress: () => void onDeleteOperation() },
+      ]
+    );
+  }
+
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal
+      transparent
+      visible={visible}
+      animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'}
+      onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}>
-            <Pressable onPress={onClose} style={styles.sheetBackBtn} accessibilityRole="button">
+            <Pressable
+              onPress={onClose}
+              style={styles.sheetBackBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Geri">
               <MaterialIcons name="arrow-back" size={20} color={PRIMARY} />
             </Pressable>
-            <Text style={styles.sheetTitle}>{editing ? 'Düzenle' : 'Yeni Kayıt'}</Text>
-            <View style={styles.sheetHeaderSide} />
+            <Text style={styles.sheetTitle} numberOfLines={1}>
+              {isReadOnly ? 'Operasyon Detayı' : editing ? 'Düzenle' : 'Yeni Kayıt'}
+            </Text>
+            {isReadOnly ? (
+              <View style={styles.readOnlyBadge}>
+                <MaterialIcons name="lock" size={15} color={MUTED} />
+                <Text style={styles.readOnlyBadgeText}>Salt okunur</Text>
+              </View>
+            ) : (
+              <EditableSheetHeaderTrailing
+                showDelete={editing != null}
+                saving={saving}
+                deleting={deletingOp}
+                onPressDelete={promptDeleteOperation}
+                onPressSave={onSave}
+              />
+            )}
           </View>
+
+          {editing && (editing.statusCode === 20 || editing.statusCode === 30) ? (
+            <View style={styles.approvalBar}>
+              <View style={styles.approvalInfo}>
+                <MaterialIcons
+                  name={editing.statusCode === 30 ? 'verified' : 'pending-actions'}
+                  size={19}
+                  color={editing.statusCode === 30 ? '#B45309' : '#1D4ED8'}
+                />
+                <View style={styles.approvalInfoText}>
+                  <Text style={styles.approvalStatusText}>{editing.durum}</Text>
+                  <Text style={styles.approvalHintText}>
+                    {editing.statusCode === 30
+                      ? 'Fatura eşlemesi yoksa onay kaldırılabilir.'
+                      : 'Onaylandığında kayıt düzenlemeye kapanır.'}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                onPress={() =>
+                  editing.statusCode === 30 ? onToggleApproval(editing) : onApprove()
+                }
+                disabled={saving || approvalBusy}
+                style={({ pressed }) => [
+                  styles.approvalAction,
+                  editing.statusCode === 30
+                    ? styles.unapproveAction
+                    : styles.approveAction,
+                  (pressed || saving || approvalBusy) && styles.approvalActionDisabled,
+                ]}
+                accessibilityRole="button">
+                {saving || approvalBusy ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={editing.statusCode === 30 ? '#B45309' : '#FFFFFF'}
+                  />
+                ) : (
+                  <MaterialIcons
+                    name={editing.statusCode === 30 ? 'undo' : 'check-circle'}
+                    size={17}
+                    color={editing.statusCode === 30 ? '#B45309' : '#FFFFFF'}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.approvalActionText,
+                    editing.statusCode === 30 ? styles.unapproveActionText : null,
+                  ]}>
+                  {editing.statusCode === 30 ? 'Onayı Kaldır' : 'Onayla'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           <ScrollView
             style={styles.form}
-            contentContainerStyle={styles.formContent}
+            contentContainerStyle={styles.formScrollContent}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
-          <Pressable onPress={() => openSelect('Hospital', 'Hastane Seç', false)} style={styles.pillButton} accessibilityRole="button">
-            <MaterialIcons name="apartment" size={18} color="#991B1B" />
-            <Text style={styles.pillButtonText}>{form.hospital?.name ?? 'Hastane seç'}</Text>
+          <View
+            style={[styles.formContent, isReadOnly ? styles.readOnlyContent : null]}
+            pointerEvents={isReadOnly ? 'none' : 'auto'}>
+          <Pressable
+            onPress={() => openSelect('Hospital', 'Hastane Seç', false)}
+            style={[styles.pillButton, form.hospital ? styles.pillButtonSelected : null]}
+            accessibilityRole="button"
+            accessibilityLabel={form.hospital?.name ? 'Hastane, düzenle' : 'Hastane seç'}>
+            <MaterialIcons name="apartment" size={18} color={form.hospital ? '#15803D' : '#991B1B'} />
+            <Text
+              style={[styles.pillButtonText, form.hospital ? styles.pillButtonTextSelected : null]}
+              numberOfLines={1}>
+              {form.hospital?.name ?? 'Hastane seç'}
+            </Text>
+            {editing != null && form.hospital?.name ? (
+              <View style={styles.pillEditBadge}>
+                <MaterialIcons name="edit" size={14} color={PRIMARY} />
+                <Text style={styles.pillEditBadgeText}>Düzenle</Text>
+              </View>
+            ) : null}
           </Pressable>
 
           <View style={styles.formRow}>
@@ -329,11 +454,11 @@ export function OperasyonFormSheet({
             </Pressable>
           </View>
 
-          <Text style={styles.sectionHeader}>Operasyon Öncesi Not</Text>
+          <Text style={styles.sectionHeader}>Operasyon Not</Text>
           <TextInput
             value={form.preOpNotes}
             onChangeText={(v) => setForm((p) => ({ ...p, preOpNotes: v }))}
-            placeholder="Operasyon Öncesi Not"
+            placeholder="Operasyon Not"
             placeholderTextColor={MUTED}
             style={[styles.input, styles.inputMultiline]}
             multiline
@@ -350,7 +475,7 @@ export function OperasyonFormSheet({
                 <Pressable
                   onPress={() => setForm((p) => ({ ...p, localImages: p.localImages.filter((_, i) => i !== idx) }))}
                   style={styles.photoRemoveBtn}>
-                  <MaterialIcons name="close" size={14} color="#fff" />
+                  <MaterialIcons name="remove" size={14} color="#fff" />
                 </Pressable>
               </View>
             ))}
@@ -372,7 +497,7 @@ export function OperasyonFormSheet({
                 <Pressable
                   onPress={() => setForm((p) => ({ ...p, images: p.images.filter((_, i) => i !== idx) }))}
                   style={styles.photoRemoveBtn}>
-                  <MaterialIcons name="close" size={14} color="#fff" />
+                  <MaterialIcons name="remove" size={14} color="#fff" />
                 </Pressable>
               </View>
             ))}
@@ -406,17 +531,8 @@ export function OperasyonFormSheet({
             ))
           )}
 
-          <View style={styles.sheetActions}>
-            <Pressable onPress={onClose} style={[styles.sheetBtn, styles.sheetBtnGhost]}>
-              <Text style={styles.sheetBtnGhostText}>İptal</Text>
-            </Pressable>
-            <Pressable
-              onPress={onSave}
-              disabled={saving}
-              style={[styles.sheetBtn, styles.sheetBtnPrimary, saving ? styles.sheetBtnDisabled : null]}>
-              {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.sheetBtnPrimaryText}>Kaydet</Text>}
-            </Pressable>
           </View>
+
           </ScrollView>
 
           {/* Detay düzenleme overlay */}
@@ -429,8 +545,7 @@ export function OperasyonFormSheet({
             onDelete={deleteDetail}
             onPickImages={pickImages}
             onOpenItemTypeSelect={() => {
-              setSelectQuery('');
-              setSelectOpen({ title: 'Ürün Tipi Seçin', table: 'ItemType', field: '__detailItemType__', multi: false });
+              openSelect('ItemType', 'Ürün Tipi Seçin', false, '__detailItemType__');
             }}
           />
 
@@ -443,6 +558,7 @@ export function OperasyonFormSheet({
             selectResults={selectResults}
             selectError={selectError}
             prefetching={prefetching}
+            onRetry={retrySelect}
             isItemSelected={isItemSelected}
             onSelectItem={handleSelectItem}
             selectedCount={getSelectedCount(selectOpen, form)}
@@ -455,7 +571,9 @@ export function OperasyonFormSheet({
             onConfirm={onFormPickerConfirm}
           />
         </View>
-        <Modal transparent visible={!!previewUri} animationType="fade" onRequestClose={() => setPreviewUri(null)}>
+        <Modal transparent visible={!!previewUri} animationType="fade"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={() => setPreviewUri(null)}>
           <View style={styles.previewRoot}>
             <BlurView intensity={36} tint="dark" style={StyleSheet.absoluteFill} />
             <Pressable style={styles.previewBackdrop} onPress={() => setPreviewUri(null)}>
@@ -499,7 +617,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 10,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: BORDER,
   },
   sheetBackBtn: {
     width: 36,
@@ -509,24 +631,95 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sheetHeaderSide: { width: 36 },
-  sheetTitle: { color: TEXT, fontSize: 16, fontWeight: '900', flex: 1, textAlign: 'center' },
+  sheetTitle: {
+    flex: 1,
+    color: TEXT,
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'center',
+    minWidth: 0,
+  },
   form: { flexGrow: 0 },
+  formScrollContent: { paddingBottom: 6 },
   formContent: { gap: 10, paddingBottom: 6 },
+  readOnlyContent: { opacity: 0.72 },
+  readOnlyBadge: {
+    minHeight: 34,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: BORDER,
+  },
+  readOnlyBadgeText: { color: MUTED, fontSize: 11, fontWeight: '900' },
+  approvalBar: {
+    marginBottom: 10,
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: BORDER,
+    backgroundColor: '#F8FAFC',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  approvalInfo: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  approvalInfoText: { flex: 1, minWidth: 0 },
+  approvalStatusText: { color: TEXT, fontSize: 12, fontWeight: '900' },
+  approvalHintText: { color: MUTED, fontSize: 10, marginTop: 2 },
+  approvalAction: {
+    minHeight: 36,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  approveAction: { backgroundColor: PRIMARY },
+  unapproveAction: {
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  approvalActionText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  unapproveActionText: { color: '#B45309' },
+  approvalActionDisabled: { opacity: 0.55 },
   formRow: { flexDirection: 'row', gap: 10 },
   sectionHeader: { marginTop: 6, color: TEXT, fontSize: 13, fontWeight: '900' },
   pillButton: {
-    height: 44,
+    minHeight: 44,
     borderRadius: 999,
     backgroundColor: '#FEE2E2',
     borderWidth: 1,
     borderColor: '#FECACA',
     paddingHorizontal: 14,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  pillButtonText: { color: '#7F1D1D', fontSize: 16, fontWeight: '900' },
+  pillButtonSelected: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
+  },
+  pillButtonText: { flex: 1, minWidth: 0, color: '#7F1D1D', fontSize: 16, fontWeight: '900' },
+  pillButtonTextSelected: { color: '#15803D' },
+  pillEditBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  pillEditBadgeText: { color: PRIMARY, fontSize: 11, fontWeight: '900' },
   inputWithIcon: {
     flex: 1,
     minHeight: 44,
@@ -677,11 +870,4 @@ const styles = StyleSheet.create({
   detailRowTitle: { fontSize: 14, fontWeight: '700', color: TEXT },
   detailRowSub: { fontSize: 12, color: MUTED, marginTop: 2 },
   detailRowQty: { fontSize: 13, fontWeight: '700', color: PRIMARY },
-  sheetActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  sheetBtn: { flex: 1, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  sheetBtnGhost: { borderWidth: 1, borderColor: BORDER, backgroundColor: 'transparent' },
-  sheetBtnGhostText: { color: MUTED, fontSize: 14, fontWeight: '800' },
-  sheetBtnPrimary: { backgroundColor: PRIMARY },
-  sheetBtnPrimaryText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
-  sheetBtnDisabled: { opacity: 0.7 },
 });

@@ -49,6 +49,7 @@ export default function MedikalUrunGrubu() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   } = useMedikalUrunGrubu();
 
   function closeSheet() {
@@ -77,7 +78,7 @@ export default function MedikalUrunGrubu() {
                   style={styles.clearFiltersBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Filtreleri temizle">
-                  <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
                 </Pressable>
               ) : null}
               <Pressable
@@ -173,6 +174,7 @@ export default function MedikalUrunGrubu() {
           if (creating) addRow(row);
           else patchRow(row);
         }}
+        onDeleted={removeRow}
       />
     </SafeAreaView>
   );

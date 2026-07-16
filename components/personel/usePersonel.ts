@@ -176,6 +176,10 @@ export function usePersonel() {
     });
   }
 
+  function removeRow(id: number) {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+  }
+
   return {
     rows,
     loading,
@@ -193,5 +197,6 @@ export function usePersonel() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   };
 }

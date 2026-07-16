@@ -4,13 +4,13 @@ import type { EslemeFilters } from './types';
 import { STATUS_BY_LABEL } from './constants';
 
 export function formatIsoDateInputLocal(d: Date) {
-  return format(d, 'yyyy-MM-dd');
+  return format(d, 'dd-MM-yyyy');
 }
 
 export function parseIsoDateInputLocal(raw: string): Date | null {
   const s = raw.trim();
   if (!s) return null;
-  const parsed = parse(s, 'yyyy-MM-dd', new Date());
+  const parsed = parse(s, 'dd-MM-yyyy', new Date());
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 

@@ -6,10 +6,12 @@ import {
   PRIMARY,
   TEXT,
 } from '@/components/fatura-esleme/constants';
+import { EditableSheetHeaderTrailing } from '@/components/common/EditableSheetHeaderTrailing';
 import type { MedItemGroupListResponse } from '@/components/medikal-urun-grubu/types';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
@@ -26,6 +28,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { apiPostJson, apiPutJson, assertSucceded, UnauthorizedError } from '@/utils/api';
+import { apiDeleteDataRow } from '@/utils/dataEntityDelete';
 import { showErrorToast, showSuccessToast } from '@/utils/toast';
 
 import { emptyMedItemDefRow, type MedItemDefRow, type MedItemDefUpsertResponse } from './types';
@@ -41,6 +44,7 @@ type Props = {
   row: MedItemDefRow | null;
   onClose: () => void;
   onSaved: (row: MedItemDefRow) => void;
+  onDeleted: (id: number) => void;
 };
 
 const MED_ITEM_GROUP_LIST_PAYLOAD = {
@@ -50,9 +54,10 @@ const MED_ITEM_GROUP_LIST_PAYLOAD = {
   Page: { Size: 50, Number: 1 },
 };
 
-export function MedItemDefDetailSheet({ visible, mode, row, onClose, onSaved }: Props) {
+export function MedItemDefDetailSheet({ visible, mode, row, onClose, onSaved, onDeleted }: Props) {
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [draft, setDraft] = useState<MedItemDefRow | null>(null);
 
   const [groupPickVisible, setGroupPickVisible] = useState(false);
@@ -128,18 +133,50 @@ export function MedItemDefDetailSheet({ visible, mode, row, onClose, onSaved }: 
     );
   }, [groupList, groupQuery]);
 
+  function closeGroupPick() {
+    setGroupPickVisible(false);
+    setGroupQuery('');
+  }
+
   function requestCloseMain() {
     if (groupPickVisible) {
-      setGroupPickVisible(false);
-      setGroupQuery('');
+      closeGroupPick();
       return;
     }
     onClose();
   }
 
+  async function executeDelete(recordId: number) {
+    if (deleting || saving) return;
+    setDeleting(true);
+    try {
+      await apiDeleteDataRow('MedItemDef', recordId);
+      onDeleted(recordId);
+      showSuccessToast({ title: 'Silindi', message: 'Ürün tanımı silindi.' });
+      onClose();
+    } catch (e) {
+      if (e instanceof UnauthorizedError) return;
+      showErrorToast({
+        title: 'Hata',
+        message: e instanceof Error ? e.message : 'Silinemedi.',
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function promptDelete() {
+    if (mode !== 'edit' || !row) return;
+    const label = `${row.name || ''}`.trim() || `#${row.id}`;
+    Alert.alert('Kaydı sil', `"${label}" kaydı kalıcı olarak silinecek. Emin misiniz?`, [
+      { text: 'İptal', style: 'cancel' },
+      { text: 'Sil', style: 'destructive', onPress: () => void executeDelete(row.id) },
+    ]);
+  }
+
   async function save() {
     const current = draft ?? (mode === 'create' ? emptyMedItemDefRow() : row);
-    if (!current || saving) return;
+    if (!current || saving || deleting) return;
 
     if (current.groupId == null) {
       showErrorToast({ title: 'Eksik bilgi', message: 'Grup seçin.' });
@@ -239,44 +276,36 @@ export function MedItemDefDetailSheet({ visible, mode, row, onClose, onSaved }: 
       : null;
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={requestCloseMain}>
+    <Modal transparent visible={visible} animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={requestCloseMain}>
       <View style={styles.modalRoot}>
         <KeyboardAvoidingView
           style={styles.keyboardAvoid}
-          behavior={Platform.select({ ios: 'padding', android: 'height' })}>
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={styles.backdrop} onPress={requestCloseMain} />
 
           <View style={[styles.sheet, { paddingBottom: 12 + insets.bottom }]}>
             <View style={styles.handle} />
 
             <View style={styles.header}>
-              <View style={styles.headerLeft}>
-                <MaterialIcons name="inventory-2" size={18} color={PRIMARY} />
-                <Text style={styles.headerTitle} numberOfLines={1}>
-                  {mode === 'create' ? 'Yeni ürün tanımı' : 'Ürün tanımı düzenle'}
-                </Text>
-              </View>
-              <View style={styles.headerActions}>
-                <Pressable
-                  onPress={save}
-                  disabled={saving}
-                  style={[styles.headerBtn, styles.headerBtnPrimary]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Kaydet">
-                  {saving ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <MaterialIcons name="save" size={18} color="#FFFFFF" />
-                  )}
-                </Pressable>
-                <Pressable
-                  onPress={requestCloseMain}
-                  style={[styles.headerBtn, styles.headerBtnGhost]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Kapat">
-                  <MaterialIcons name="close" size={18} color={MUTED} />
-                </Pressable>
-              </View>
+              <Pressable
+                onPress={requestCloseMain}
+                style={styles.headerBackBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Geri">
+                <MaterialIcons name="arrow-back" size={20} color={PRIMARY} />
+              </Pressable>
+              <Text style={styles.headerTitleCenter} numberOfLines={1}>
+                {mode === 'create' ? 'Yeni ürün tanımı' : 'Ürün tanımı düzenle'}
+              </Text>
+              <EditableSheetHeaderTrailing
+                showDelete={mode === 'edit'}
+                saving={saving}
+                deleting={deleting}
+                onPressDelete={promptDelete}
+                onPressSave={save}
+              />
             </View>
 
             <ScrollView
@@ -328,25 +357,20 @@ export function MedItemDefDetailSheet({ visible, mode, row, onClose, onSaved }: 
 
         {groupPickVisible ? (
           <View style={styles.pickOverlay}>
-            <Pressable
-              style={styles.pickDim}
-              onPress={() => {
-                setGroupPickVisible(false);
-                setGroupQuery('');
-              }}
-            />
+            <Pressable style={styles.pickDim} onPress={closeGroupPick} />
             <View style={[styles.pickSheet, { paddingBottom: 16 + insets.bottom }]}>
               <View style={styles.pickSheetHeader}>
-                <Text style={styles.pickSheetTitle}>Grup adı seç</Text>
                 <Pressable
-                  onPress={() => {
-                    setGroupPickVisible(false);
-                    setGroupQuery('');
-                  }}
-                  hitSlop={8}
-                  accessibilityRole="button">
-                  <MaterialIcons name="close" size={22} color={MUTED} />
+                  onPress={closeGroupPick}
+                  style={styles.headerBackBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Geri">
+                  <MaterialIcons name="arrow-back" size={20} color={PRIMARY} />
                 </Pressable>
+                <Text style={styles.pickSheetTitleCenter} numberOfLines={1}>
+                  Grup adı seç
+                </Text>
+                <View style={styles.headerBalanceSpacer} />
               </View>
               <View style={styles.pickSearch}>
                 <MaterialIcons name="search" size={18} color={MUTED} />
@@ -433,23 +457,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingBottom: 14,
+    gap: 8,
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  headerTitle: { color: TEXT, fontSize: 16, fontWeight: '900', flex: 1 },
-  headerActions: { flexDirection: 'row', gap: 8 },
-  headerBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  headerBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerBtnPrimary: { backgroundColor: PRIMARY },
-  headerBtnGhost: { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: BORDER },
+  headerTitleCenter: {
+    flex: 1,
+    color: TEXT,
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'center',
+    minWidth: 0,
+  },
+  headerBalanceSpacer: { width: 36, height: 36 },
   body: { flex: 1 },
   bodyContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
   metaLine: { color: MUTED, fontSize: 12, fontWeight: '700', marginBottom: 12 },
@@ -519,13 +549,20 @@ const styles = StyleSheet.create({
   pickSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    gap: 8,
+    paddingHorizontal: 12,
     paddingBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
   },
-  pickSheetTitle: { fontSize: 17, fontWeight: '900', color: TEXT },
+  pickSheetTitleCenter: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '900',
+    color: TEXT,
+    textAlign: 'center',
+    minWidth: 0,
+  },
   pickSearch: {
     flexDirection: 'row',
     alignItems: 'center',

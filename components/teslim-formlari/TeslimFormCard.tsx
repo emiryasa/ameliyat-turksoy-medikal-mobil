@@ -4,7 +4,7 @@ import { tr } from 'date-fns/locale';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BORDER, CARD, MUTED, TEXT } from './constants';
+import { BORDER, CARD, MUTED, PRIMARY, TEXT } from './constants';
 import type { TeslimFormRow } from './types';
 
 type Props = {
@@ -65,6 +65,14 @@ export function TeslimFormCard({ item, onPress }: Props) {
           </View>
         ) : null}
       </View>
+
+      <View style={styles.footer}>
+        <View style={styles.footerAction}>
+          <MaterialIcons name="edit" size={14} color={PRIMARY} />
+          <Text style={styles.footerActionText}>Düzenle</Text>
+        </View>
+        <MaterialIcons name="chevron-right" size={18} color={MUTED} />
+      </View>
     </Pressable>
   );
 }
@@ -105,4 +113,15 @@ const styles = StyleSheet.create({
   kv: { gap: 3 },
   k: { color: MUTED, fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.3 },
   v: { color: TEXT, fontSize: 14, fontWeight: '700' },
+  footer: {
+    marginTop: 2,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: BORDER,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  footerAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  footerActionText: { color: PRIMARY, fontSize: 13, fontWeight: '800' },
 });

@@ -96,11 +96,17 @@ export type MedOpApiRow = {
 export type MedOpResponse = {
   Result?: {
     Data?: MedOpApiRow[];
-    Page?: { Size?: number; TotalCount?: number; PageCount?: number; Number?: number } | null;
+    Page?: {
+      Size?: number;
+      TotalCount?: number;
+      PageCount?: number;
+      Number?: number;
+    } | null;
   };
 };
 
 export type MedOpUpsertPayload = {
+  CompanyId: number | string;
   PatientFullName?: string;
   PatientFirstName: string;
   PatientLastName: string;
@@ -132,14 +138,18 @@ export type MedOpUpsertPayload = {
   SubEntities: string;
 };
 
-export type MedOpUpsertResponse = { Result?: MedOpApiRow; Succeded?: boolean; Message?: string };
+export type MedOpUpsertResponse = {
+  Result?: MedOpApiRow;
+  Succeded?: boolean;
+  Message?: string;
+};
 
 export type MedOpPayload = {
   Format: {
     JsonIgnore: string;
     DataInclude: string;
   };
-  Filter: Array<{ Property: string; Operator: 'dynamic'; Value: string }>;
+  Filter: Array<{ Property: string; Operator: "dynamic"; Value: string }>;
   Sort: Array<{ Property: string; Descending: boolean }> | null;
   Page: {
     Size: number;
@@ -147,12 +157,14 @@ export type MedOpPayload = {
     PageCount: number;
     Number: number;
   };
+  CompanyId?: number;
 };
 
-export type SearchTable = 'Hospital' | 'Doctor' | 'Employee' | 'ItemType';
+export type SearchTable = "Hospital" | "Doctor" | "Employee" | "ItemType";
 
 export type SearchItem = {
   Id: number;
+  IsActive?: boolean;
   Name?: string;
   Code?: string;
   ShortName?: string;
@@ -210,9 +222,15 @@ export type Filters = {
   planDateFrom: Date | null;
   planDateTo: Date | null;
   preOpNotes: string;
-  status: CaseStatus | 'Tümü';
+  status: CaseStatus | "Tümü";
 };
 
-export type FormPickerKey = 'planDate' | 'planTime' | 'startDate' | 'startTime' | 'endDate' | 'endTime';
+export type FormPickerKey =
+  | "planDate"
+  | "planTime"
+  | "startDate"
+  | "startTime"
+  | "endDate"
+  | "endTime";
 
-export type DateFieldKey = 'planlananTarih' | 'baslangicTarihi' | 'bitisTarihi';
+export type DateFieldKey = "planlananTarih" | "baslangicTarihi" | "bitisTarihi";

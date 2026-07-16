@@ -1,21 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { apiPostJson, apiPutJson, assertSucceded, UnauthorizedError } from '@/utils/api';
+import {
+  buildAndDynamicFilter,
+  buildIsActiveClause,
+} from '@/components/medikal-common/dynamicFilter';
+import { apiDeleteJson, apiPostJson, apiPutJson, assertSucceded, UnauthorizedError } from '@/utils/api';
 import { showErrorToast, showSuccessToast } from '@/utils/toast';
 import {
-    EMPTY_FATURA_FILTERS,
-    INVOICE_STATUS_BY_CODE,
-    INVOICE_STATUS_BY_LABEL,
+  EMPTY_FATURA_FILTERS,
+  INVOICE_STATUS_BY_CODE,
+  INVOICE_STATUS_BY_LABEL,
 } from './constants';
 import type {
-    EslemeOpResponse,
-    EslemeOpRow,
-    FaturaFilters,
-    FaturaFormData,
-    FaturaRow,
-    HastaneItem,
-    MedInvoiceApiResponse,
-    MedInvoiceApiRow,
+  EslemeOpResponse,
+  EslemeOpRow,
+  FaturaFilters,
+  FaturaFormData,
+  FaturaRow,
+  HastaneItem,
+  MedInvoiceApiResponse,
+  MedInvoiceApiRow,
 } from './types';
 import { EMPTY_FATURA_FORM_DATA } from './types';
 
@@ -24,6 +28,21 @@ const NULL = '[[NULL]]';
 const PAGE_SIZE = 20;
 type HastaneSearchResponse = {
   Result?: Array<{ Id?: number; Name?: string; Code?: string }>;
+};
+
+type MedOpSummaryResponse = {
+  Result?: {
+    Data?: Array<{
+      Id?: number;
+      DocNo?: string;
+      HospitalName?: string;
+      StartDate?: string;
+      PatientFirstName?: string;
+      PatientLastName?: string;
+      PatientIdentityNo?: string;
+      Status?: number;
+    }>;
+  };
 };
 
 function escapeCSharp(s: string) {
@@ -148,6 +167,7 @@ export function useFaturaEsleme() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FaturaFormData>(EMPTY_FATURA_FORM_DATA);
   const [saving, setSaving] = useState(false);
+  const [deletingFatura, setDeletingFatura] = useState(false);
 
   const activeFilterCount = useMemo(() => {
     let n = 0;
@@ -221,7 +241,11 @@ export function useFaturaEsleme() {
     try {
       const resp = await apiPostJson<HastaneSearchResponse>(
         '/api/medical/operation-search/search',
-        { searchKey: '', table: 'Hospital' }
+        {
+          searchKey: '',
+          table: 'Hospital',
+          Filter: buildAndDynamicFilter([buildIsActiveClause(true)]),
+        }
       );
       const items: HastaneItem[] = (resp?.Result ?? [])
         .filter((h) => h.Id && h.Name)
@@ -254,6 +278,38 @@ export function useFaturaEsleme() {
     }
   }
 
+  async function hydrateEslemeOps(rowsToHydrate: EslemeOpRow[]): Promise<EslemeOpRow[]> {
+    const opIds = [...new Set(rowsToHydrate.map((r) => r.OpId).filter((id) => id > 0))];
+    if (!opIds.length) return rowsToHydrate;
+
+    try {
+      const filterValue = opIds.map((id) => `x.Id == ${id}`).join(' || ');
+      const resp = await apiPostJson<MedOpSummaryResponse>('/api/Data/MedOp', {
+        Format: null,
+        Filter: [{ Operator: 'dynamic' as const, Property: 'x', Value: filterValue }],
+        Sort: null,
+        Page: { Size: opIds.length, TotalCount: -1, PageCount: 1, Number: 1 },
+      });
+      const byId = new Map((resp?.Result?.Data ?? []).map((op) => [op.Id, op]));
+      return rowsToHydrate.map((row) => {
+        const op = byId.get(row.OpId);
+        if (!op) return row;
+        return {
+          ...row,
+          OpDocNo: row.OpDocNo || op.DocNo,
+          OpStartDate: row.OpStartDate || op.StartDate,
+          OpHospitalName: row.OpHospitalName || op.HospitalName,
+          OpPatientFirstName: row.OpPatientFirstName || op.PatientFirstName,
+          OpPatientLastName: row.OpPatientLastName || op.PatientLastName,
+          OpPatientIdentityNo: row.OpPatientIdentityNo || op.PatientIdentityNo,
+          OpStatus: row.OpStatus ?? op.Status,
+        };
+      });
+    } catch {
+      return rowsToHydrate;
+    }
+  }
+
   async function fetchEslemeler(invoiceId: number) {
     setLoadingEslemeler(true);
     setEslemeler([]);
@@ -266,7 +322,8 @@ export function useFaturaEsleme() {
       };
       const resp = await apiPostJson<EslemeOpResponse>('/api/Data/MedInvoiceOp', payload);
       const data = resp?.Result?.Data ?? [];
-      setEslemeler(data);
+      const hydrated = await hydrateEslemeOps(data);
+      setEslemeler(hydrated);
       setRows((prev) => prev.map((r) => (r.id === invoiceId ? { ...r, eslemeSayisi: data.length } : r)));
     } catch (e) {
       if (e instanceof UnauthorizedError) return;
@@ -307,7 +364,7 @@ export function useFaturaEsleme() {
   }
 
   async function saveFatura() {
-    if (saving) return;
+    if (saving || deletingFatura) return;
     if (!form.docNo.trim()) {
       showErrorToast({ title: 'Eksik bilgi', message: 'Belge Numarası zorunludur.' });
       return;
@@ -367,6 +424,29 @@ export function useFaturaEsleme() {
       showErrorToast({ title: 'Hata', message: e instanceof Error ? e.message : 'Kaydedilemedi.' });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function deleteFatura() {
+    if (!editingId || saving || deletingFatura) return;
+    const id = editingId;
+    setDeletingFatura(true);
+    try {
+      const resp = await apiDeleteJson<{ Succeded?: boolean; Message?: string }>(
+        `/api/Data/MedInvoice/${id}`
+      );
+      assertSucceded(resp);
+      setRows((prev) => prev.filter((row) => row.id !== id));
+      if (selectedFatura?.id === id) closeSheet();
+      closeForm();
+      setTimeout(() => {
+        showSuccessToast({ title: 'Silindi', message: 'Fatura kaydı silindi.' });
+      }, 350);
+    } catch (e) {
+      if (e instanceof UnauthorizedError) return;
+      showErrorToast({ title: 'Hata', message: e instanceof Error ? e.message : 'Fatura silinemedi.' });
+    } finally {
+      setDeletingFatura(false);
     }
   }
 
@@ -454,8 +534,8 @@ export function useFaturaEsleme() {
     if (deletingEsleme || !selectedFatura) return;
     setDeletingEsleme(true);
     try {
-      const resp = await apiPostJson<{ Succeded?: boolean; Message?: string }>(
-        `/api/Data/MedInvoiceOp/${eslemeId}/delete`,
+      const resp = await apiDeleteJson<{ Succeded?: boolean; Message?: string }>(
+        `/api/Data/MedInvoiceOp/${eslemeId}`,
         {}
       );
       assertSucceded(resp);
@@ -510,7 +590,7 @@ export function useFaturaEsleme() {
     openSheet, closeSheet,
     hastaneResults, hastanePrefetching,
     formOpen, formMode, form, setForm,
-    saving, saveFatura,
+    saving, saveFatura, deletingFatura, deleteFatura,
     openFormCreate, openFormEdit, closeForm,
     savingNewEsleme, savingEslemeDetail, deletingEsleme,
     saveNewEsleme, updateEslemeRow, deleteEslemeRow,

@@ -51,6 +51,8 @@ export default function TeslimFormlari() {
     closeSheet,
     saveMaster,
     savingMaster,
+    deleteMaster,
+    deletingMaster,
     deliveryLines,
     loadingLines,
     invoices,
@@ -94,7 +96,7 @@ export default function TeslimFormlari() {
                   style={styles.clearFiltersBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Filtreleri temizle">
-                  <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
                 </Pressable>
               ) : null}
               <Pressable
@@ -192,6 +194,8 @@ export default function TeslimFormlari() {
           setMasterForm={setMasterForm}
           onSaveMaster={saveMaster}
           savingMaster={savingMaster}
+          deletingMaster={deletingMaster}
+          onDeleteMaster={deleteMaster}
           deliveryLines={deliveryLines}
           loadingLines={loadingLines}
           invoices={invoices}

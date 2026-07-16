@@ -28,6 +28,7 @@ type Props = {
   onSaveNew: (opId: number, opDocNo: string, expenseAmount: number) => Promise<void>;
   onUpdate: (eslemeId: number, row: EslemeOpRow, expenseAmount: number) => Promise<void>;
   onDelete: (eslemeId: number) => Promise<void>;
+  onEditFatura: (fatura: FaturaRow) => void;
 };
 
 type MedOpApiResponse = {
@@ -77,7 +78,7 @@ export function EslemeSheet({
   visible, onClose,
   fatura, eslemeler, loadingEslemeler,
   savingNewEsleme, savingEslemeDetail, deletingEsleme,
-  onSaveNew, onUpdate, onDelete,
+  onSaveNew, onUpdate, onDelete, onEditFatura,
 }: Props) {
   const insets = useSafeAreaInsets();
 
@@ -212,28 +213,33 @@ export function EslemeSheet({
   if (!visible) return null;
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={handleMainClose}>
+    <Modal
+      transparent
+      visible={visible}
+      animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'}
+      onRequestClose={handleMainClose}>
       <Pressable style={styles.backdrop} onPress={handleMainClose} />
       <View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}>
         <View style={styles.handle} />
 
         {/* Header */}
         <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <MaterialIcons name="receipt-long" size={18} color={PRIMARY} />
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              {fatura?.docNo || 'Fatura Detayı'}
-            </Text>
-          </View>
-          <View style={styles.headerRight}>
-            <Pressable onPress={openNew} style={styles.addBtn} accessibilityRole="button">
-              <MaterialIcons name="add" size={18} color={PRIMARY} />
-              <Text style={styles.addBtnText}>Eşle</Text>
-            </Pressable>
-            <Pressable onPress={handleMainClose} style={styles.closeBtn} accessibilityRole="button">
-              <MaterialIcons name="close" size={18} color={MUTED} />
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={handleMainClose}
+            style={styles.headerBackBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Geri">
+            <MaterialIcons name="arrow-back" size={20} color={PRIMARY} />
+          </Pressable>
+          <Text style={styles.headerTitleCenter} numberOfLines={1}>
+            {fatura?.docNo || 'Fatura Detayı'}
+          </Text>
+          <Pressable onPress={openNew} style={styles.addBtn} accessibilityRole="button">
+            <MaterialIcons name="add" size={18} color={PRIMARY} />
+            <Text style={styles.addBtnText}>Eşle</Text>
+          </Pressable>
         </View>
 
         <ScrollView
@@ -278,6 +284,15 @@ export function EslemeSheet({
               {fatura.note ? (
                 <Text style={styles.faturaNote} numberOfLines={2}>{fatura.note}</Text>
               ) : null}
+              <Pressable
+                onPress={() => onEditFatura(fatura)}
+                style={({ pressed }) => [styles.faturaEditBtn, pressed && { opacity: 0.75 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Fatura detaylarını düzenle">
+                <MaterialIcons name="edit" size={16} color={PRIMARY} />
+                <Text style={styles.faturaEditBtnText}>Fatura Detaylarını Düzenle</Text>
+                <MaterialIcons name="chevron-right" size={18} color={MUTED} />
+              </Pressable>
             </View>
           ) : null}
 
@@ -310,42 +325,47 @@ export function EslemeSheet({
               eslemeler.map((row, index) => {
                 const startDate = row.OpStartDate ? new Date(row.OpStartDate) : null;
                 const isLast = index === eslemeler.length - 1;
+                const patientName = `${row.OpPatientFirstName ?? ''} ${row.OpPatientLastName ?? ''}`.trim();
                 return (
                   <Pressable
                     key={row.Id}
                     onPress={() => openDetail(row)}
                     style={({ pressed }) => [
-                      styles.eslemeRow,
-                      !isLast && styles.eslemeRowBorder,
-                      pressed && { backgroundColor: '#F0FDF4' },
+                      styles.eslemeCard,
+                      !isLast && styles.eslemeCardGap,
+                      pressed && styles.eslemeCardPressed,
                     ]}>
-                    <View style={styles.eslemeLeft}>
-                      <View style={styles.eslemeDocRow}>
-                        <MaterialIcons name="medical-services" size={13} color={PRIMARY} />
-                        <Text style={styles.eslemeDocNo} numberOfLines={1}>
-                          {row.OpDocNo || `Op #${row.OpId}`}
-                        </Text>
+                    <View style={styles.eslemeCardTop}>
+                      <View style={styles.eslemeIconWrap}>
+                        <MaterialIcons name="medical-services" size={16} color={PRIMARY} />
                       </View>
-                      {(row.OpPatientFirstName || row.OpPatientLastName) ? (
-                        <Text style={styles.eslemePatient} numberOfLines={1}>
-                          {`${row.OpPatientFirstName ?? ''} ${row.OpPatientLastName ?? ''}`.trim()}
+                      <View style={styles.eslemeLeft}>
+                        <Text style={styles.eslemeDocNo} numberOfLines={1}>
+                          {row.OpDocNo || `Ameliyat #${row.OpId}`}
                         </Text>
-                      ) : null}
+                        {patientName ? (
+                          <Text style={styles.eslemePatient} numberOfLines={1}>{patientName}</Text>
+                        ) : null}
+                        {row.OpHospitalName ? (
+                          <Text style={styles.eslemeHospital} numberOfLines={1}>{row.OpHospitalName}</Text>
+                        ) : null}
+                      </View>
+                      <MaterialIcons name="chevron-right" size={18} color={MUTED} />
+                    </View>
+
+                    <View style={styles.eslemeCardMeta}>
                       {startDate ? (
-                        <View style={styles.eslemeDate}>
+                        <View style={styles.eslemeMetaPill}>
                           <MaterialIcons name="event" size={11} color={MUTED} />
-                          <Text style={styles.eslemeDateText}>{formatTrShortDate(startDate)}</Text>
+                          <Text style={styles.eslemeMetaText}>{formatTrShortDate(startDate)}</Text>
                         </View>
                       ) : null}
-                    </View>
-                    <View style={styles.eslemeRight}>
                       {row.ExpenseAmount != null ? (
-                        <>
+                        <View style={[styles.eslemeMetaPill, styles.eslemeAmountPill]}>
                           <Text style={styles.eslemeAmountLabel}>Eşleşen</Text>
                           <Text style={styles.eslemeAmount}>{formatAmount(row.ExpenseAmount)}</Text>
-                        </>
+                        </View>
                       ) : null}
-                      <MaterialIcons name="chevron-right" size={16} color={MUTED} />
                     </View>
                   </Pressable>
                 );
@@ -601,13 +621,31 @@ const styles = StyleSheet.create({
     borderRadius: 999, backgroundColor: BORDER, marginBottom: 12,
   },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingBottom: 14,
-    borderBottomWidth: 1, borderBottomColor: BORDER,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingBottom: 14,
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: BORDER,
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  headerTitle: { color: TEXT, fontSize: 16, fontWeight: '900', flex: 1 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EEF2FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitleCenter: {
+    flex: 1,
+    color: TEXT,
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'center',
+    minWidth: 0,
+  },
   addBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 12, paddingVertical: 7,
@@ -615,11 +653,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#C7D2FE',
   },
   addBtnText: { color: PRIMARY, fontSize: 13, fontWeight: '800' },
-  closeBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: BORDER,
-    alignItems: 'center', justifyContent: 'center',
-  },
   body: { flex: 1 },
   bodyContent: { padding: 16, gap: 14, paddingBottom: 8 },
   // Fatura card
@@ -634,6 +667,19 @@ const styles = StyleSheet.create({
   faturaCardSub: { color: MUTED, fontSize: 12, fontWeight: '600', paddingLeft: 23 },
   faturaCardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 23 },
   faturaNote: { color: MUTED, fontSize: 12, fontWeight: '600', fontStyle: 'italic', paddingLeft: 23 },
+  faturaEditBtn: {
+    marginTop: 6,
+    minHeight: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  faturaEditBtnText: { flex: 1, color: PRIMARY, fontSize: 13, fontWeight: '900' },
   metaPill: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     paddingHorizontal: 8, paddingVertical: 3,
@@ -662,18 +708,48 @@ const styles = StyleSheet.create({
   emptyWrap: { paddingVertical: 24, alignItems: 'center', gap: 6 },
   emptyTitle: { color: TEXT, fontSize: 15, fontWeight: '900' },
   emptySub: { color: MUTED, fontSize: 12, textAlign: 'center' },
-  // Esleme rows
-  eslemeRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 12 },
-  eslemeRowBorder: { borderBottomWidth: 1, borderBottomColor: SUCCESS_BORDER },
-  eslemeLeft: { flex: 1, gap: 4 },
-  eslemeDocRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  eslemeDocNo: { color: TEXT, fontSize: 13, fontWeight: '800', flex: 1 },
-  eslemePatient: { color: MUTED, fontSize: 12, fontWeight: '600', paddingLeft: 19 },
-  eslemeDate: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 19 },
-  eslemeDateText: { color: MUTED, fontSize: 11, fontWeight: '600' },
-  eslemeRight: { alignItems: 'flex-end', gap: 2 },
+  // Esleme cards
+  eslemeCard: {
+    marginHorizontal: 12,
+    marginVertical: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: SUCCESS_BORDER,
+    backgroundColor: CARD,
+    gap: 10,
+  },
+  eslemeCardGap: { marginBottom: 0 },
+  eslemeCardPressed: { opacity: 0.75 },
+  eslemeCardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  eslemeIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    backgroundColor: '#EEF2FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eslemeLeft: { flex: 1, minWidth: 0, gap: 3 },
+  eslemeDocNo: { color: TEXT, fontSize: 14, fontWeight: '900' },
+  eslemePatient: { color: TEXT, fontSize: 13, fontWeight: '700' },
+  eslemeHospital: { color: MUTED, fontSize: 12, fontWeight: '600' },
+  eslemeCardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  eslemeMetaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: BORDER,
+  },
+  eslemeMetaText: { color: MUTED, fontSize: 11, fontWeight: '700' },
+  eslemeAmountPill: { backgroundColor: '#F0FDF4', borderColor: SUCCESS_BORDER },
   eslemeAmountLabel: { color: SUCCESS, fontSize: 10, fontWeight: '700' },
-  eslemeAmount: { color: SUCCESS, fontSize: 14, fontWeight: '900' },
+  eslemeAmount: { color: SUCCESS, fontSize: 12, fontWeight: '900' },
   // Total
   totalRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

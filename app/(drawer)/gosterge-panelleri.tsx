@@ -528,18 +528,30 @@ export default function GostergePanelleri() {
               contentContainerStyle={styles.listContentWithFab}
               ItemSeparatorComponent={() => <View style={styles.sep} />}
               renderItem={({ item }) => (
-                <Pressable style={styles.row} onPress={() => openDashEdit(item)} accessibilityRole="button">
-                  <View style={styles.rowLeft}>
-                    <Text style={styles.code}>{item.code || '-'}</Text>
-                    <Text style={styles.name}>{item.name || '-'}</Text>
-                    <Text style={styles.unitTip} numberOfLines={2}>
-                      CanSite: {item.canSite || '—'} · Varsayılan: {boolLabel(item.isDefault)}
-                      {item.canDo ? ` · ${item.canDo}` : ''}
+                <Pressable
+                  style={({ pressed }) => [styles.listRowCard, pressed && styles.listRowCardPressed]}
+                  onPress={() => openDashEdit(item)}
+                  accessibilityRole="button">
+                  <View style={styles.rowBody}>
+                    <View style={styles.rowLeft}>
+                      <Text style={styles.code}>{item.code || '-'}</Text>
+                      <Text style={styles.name}>{item.name || '-'}</Text>
+                      <Text style={styles.unitTip} numberOfLines={2}>
+                        CanSite: {item.canSite || '—'} · Varsayılan: {boolLabel(item.isDefault)}
+                        {item.canDo ? ` · ${item.canDo}` : ''}
+                      </Text>
+                    </View>
+                    <Text style={[styles.badge, !item.isActive ? styles.badgeMuted : null]} numberOfLines={1}>
+                      {item.isActive ? 'Aktif' : 'Pasif'}
                     </Text>
                   </View>
-                  <Text style={[styles.badge, !item.isActive ? styles.badgeMuted : null]} numberOfLines={1}>
-                    {item.isActive ? 'Aktif' : 'Pasif'}
-                  </Text>
+                  <View style={styles.rowFooter}>
+                    <View style={styles.footerAction}>
+                      <MaterialIcons name="edit" size={14} color={PRIMARY} />
+                      <Text style={styles.footerActionText}>Düzenle</Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={18} color={MUTED} />
+                  </View>
                 </Pressable>
               )}
               ListEmptyComponent={
@@ -591,22 +603,34 @@ export default function GostergePanelleri() {
               contentContainerStyle={styles.listContentWithFab}
               ItemSeparatorComponent={() => <View style={styles.sep} />}
               renderItem={({ item }) => (
-                <Pressable style={styles.row} onPress={() => openWidgetEdit(item)} accessibilityRole="button">
-                  <View style={styles.rowLeft}>
-                    <Text style={styles.code}>{item.dataSource || '—'}</Text>
-                    <Text style={styles.name}>
-                      Kaynak tipi: {item.dataSourceType || '—'}
-                      {item.timeValue ? ` · Zaman: ${item.timeValue}` : ''}
-                    </Text>
-                    {item.canDo ? (
-                      <Text style={styles.unitTip} numberOfLines={2}>
-                        {item.canDo}
+                <Pressable
+                  style={({ pressed }) => [styles.listRowCard, pressed && styles.listRowCardPressed]}
+                  onPress={() => openWidgetEdit(item)}
+                  accessibilityRole="button">
+                  <View style={styles.rowBody}>
+                    <View style={styles.rowLeft}>
+                      <Text style={styles.code}>{item.dataSource || '—'}</Text>
+                      <Text style={styles.name}>
+                        Kaynak tipi: {item.dataSourceType || '—'}
+                        {item.timeValue ? ` · Zaman: ${item.timeValue}` : ''}
                       </Text>
-                    ) : null}
+                      {item.canDo ? (
+                        <Text style={styles.unitTip} numberOfLines={2}>
+                          {item.canDo}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.rate} numberOfLines={1}>
+                      {item.autoLoad ? 'Otomatik' : 'Manuel'}
+                    </Text>
                   </View>
-                  <Text style={styles.rate} numberOfLines={1}>
-                    {item.autoLoad ? 'Otomatik' : 'Manuel'}
-                  </Text>
+                  <View style={styles.rowFooter}>
+                    <View style={styles.footerAction}>
+                      <MaterialIcons name="edit" size={14} color={PRIMARY} />
+                      <Text style={styles.footerActionText}>Düzenle</Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={18} color={MUTED} />
+                  </View>
                 </Pressable>
               )}
               ListEmptyComponent={
@@ -638,10 +662,12 @@ export default function GostergePanelleri() {
         transparent
         visible={filterSheet != null}
         animationType="slide"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setFilterSheet(null)}>
         <KeyboardAvoidingView
           style={styles.filterKav}
-          behavior={Platform.select({ ios: 'padding', android: 'height' })}>
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={styles.filterBackdrop} onPress={() => setFilterSheet(null)} />
           <View style={[styles.filterPanel, { paddingBottom: 20 + insets.bottom }]}>
             <View style={styles.filterPanelHandle} />
@@ -770,6 +796,8 @@ export default function GostergePanelleri() {
       <Modal
         visible={dashEditorOpen}
         animationType="slide"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         presentationStyle="pageSheet"
         onRequestClose={() => {
           if (!dashSaving) setDashEditorOpen(false);
@@ -858,6 +886,8 @@ export default function GostergePanelleri() {
       <Modal
         visible={widgetEditorOpen}
         animationType="slide"
+        statusBarTranslucent={Platform.OS === 'android'}
+        navigationBarTranslucent={Platform.OS === 'android'}
         presentationStyle="pageSheet"
         onRequestClose={() => {
           if (!widgetSaving) setWidgetEditorOpen(false);
@@ -1162,18 +1192,35 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   sep: { height: 8 },
-  row: {
+  listRowCard: {
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
     backgroundColor: '#FCFDFF',
+    overflow: 'hidden',
+  },
+  listRowCardPressed: { opacity: 0.92 },
+  rowBody: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 10,
   },
+  rowFooter: {
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: BORDER,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  footerAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  footerActionText: { color: PRIMARY, fontSize: 13, fontWeight: '800' },
   rowLeft: { flex: 1, minWidth: 0 },
   code: { color: PRIMARY, fontSize: 12, fontWeight: '900' },
   name: { color: TEXT, fontSize: 13, fontWeight: '600', marginTop: 2 },

@@ -173,6 +173,10 @@ export function useMedikalHastaneBolgesi() {
     });
   }
 
+  function removeRow(id: number) {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+  }
+
   return {
     rows,
     loading,
@@ -190,5 +194,6 @@ export function useMedikalHastaneBolgesi() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   };
 }

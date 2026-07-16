@@ -3,6 +3,7 @@ import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from 
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -16,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 
+import { EditableSheetHeaderTrailing } from '@/components/common/EditableSheetHeaderTrailing';
 import { toastConfig, toastTopOffset } from '@/utils/toast';
 import { format, parse } from 'date-fns';
 import { tr } from 'date-fns/locale';
@@ -34,23 +36,25 @@ type Props = {
   setForm: React.Dispatch<React.SetStateAction<FaturaFormData>>;
   onClose: () => void;
   onSave: () => void;
+  onDelete: () => void;
   saving: boolean;
+  deleting: boolean;
   hastaneResults: HastaneItem[];
   hastanePrefetching: boolean;
 };
 
 function formatShort(d: Date) { return format(d, 'd MMM yyyy', { locale: tr }); }
-function formatIso(d: Date) { return format(d, 'yyyy-MM-dd'); }
+function formatIso(d: Date) { return format(d, 'dd-MM-yyyy'); }
 function parseIso(s: string): Date | null {
   const trimmed = s.trim();
   if (!trimmed) return null;
-  const parsed = parse(trimmed, 'yyyy-MM-dd', new Date());
+  const parsed = parse(trimmed, 'dd-MM-yyyy', new Date());
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 export function FaturaFormSheet({
   visible, mode, form, setForm,
-  onClose, onSave, saving,
+  onClose, onSave, onDelete, saving, deleting,
   hastaneResults, hastanePrefetching,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -94,15 +98,30 @@ export function FaturaFormSheet({
     onClose();
   }
 
+  function promptDelete() {
+    if (!isEdit || deleting) return;
+    const label = form.docNo.trim() || 'Bu fatura';
+    Alert.alert(
+      'Faturayı sil',
+      `"${label}" faturası kalıcı olarak silinecek. Emin misiniz?`,
+      [
+        { text: 'İptal', style: 'cancel' },
+        { text: 'Sil', style: 'destructive', onPress: onDelete },
+      ]
+    );
+  }
+
   return (
     <Modal
       transparent
       visible={visible}
       animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'}
       onRequestClose={handleRequestClose}>
       <KeyboardAvoidingView
         style={styles.kav}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}>
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
 
           {/* Header */}
@@ -113,15 +132,13 @@ export function FaturaFormSheet({
             <Text style={styles.headerTitle}>
               {isEdit ? 'Fatura Düzenle' : 'Yeni Fatura'}
             </Text>
-            <Pressable
-              onPress={onSave}
-              style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
-              disabled={saving}
-              accessibilityRole="button">
-              {saving
-                ? <ActivityIndicator size="small" color="#FFFFFF" />
-                : <Text style={styles.saveBtnText}>Kaydet</Text>}
-            </Pressable>
+            <EditableSheetHeaderTrailing
+              showDelete={isEdit}
+              saving={saving}
+              deleting={deleting}
+              onPressDelete={promptDelete}
+              onPressSave={onSave}
+            />
           </View>
 
           <ScrollView
@@ -284,7 +301,7 @@ export function FaturaFormSheet({
                   <TextInput
                     value={dateDraft ? formatIso(dateDraft) : ''}
                     onChangeText={(v) => { const d = parseIso(v); if (d) setDateDraft(d); }}
-                    placeholder="YYYY-MM-DD"
+                    placeholder="GG-AA-YYYY"
                     placeholderTextColor={MUTED}
                     style={styles.input}
                     autoCapitalize="none"

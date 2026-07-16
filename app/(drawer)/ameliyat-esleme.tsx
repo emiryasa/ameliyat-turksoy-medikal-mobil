@@ -16,9 +16,11 @@ import { BG, BORDER, CARD, EMPTY_ESLEME_FILTERS, MUTED, PRIMARY, TEXT } from '@/
 import { EslemeFilterSheet } from '@/components/ameliyat-esleme/EslemeFilterSheet';
 import { FaturaEslemeSheet } from '@/components/ameliyat-esleme/FaturaEslemeSheet';
 import { useAmeliyatEsleme } from '@/components/ameliyat-esleme/useAmeliyatEsleme';
+import { useRouter } from 'expo-router';
 
 export default function AmeliyatEsleme() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const {
     rows,
     loading,
@@ -93,7 +95,7 @@ export default function AmeliyatEsleme() {
                   style={styles.clearFiltersBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Filtreleri temizle">
-                  <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
                 </Pressable>
               ) : null}
               <Pressable
@@ -210,6 +212,12 @@ export default function AmeliyatEsleme() {
           opDetail={opDetail}
           loadingOpDetail={loadingOpDetail}
           onOpenOpDetail={() => selectedAmeliyat && fetchOpDetail(selectedAmeliyat.opId)}
+          onEditAmeliyat={(opId) => {
+            closeSheet();
+            setTimeout(() => {
+              router.push(`/(drawer)/ameliyat-operasyon?editOpId=${opId}`);
+            }, 120);
+          }}
           onCloseOpDetail={closeOpDetail}
         />
       </View>

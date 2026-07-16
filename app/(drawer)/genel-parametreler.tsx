@@ -94,7 +94,7 @@ export default function GenelParametreler() {
                       hitSlop={8}
                       accessibilityRole="button"
                       accessibilityLabel="Kaldır">
-                      <MaterialIcons name="close" size={18} color={MUTED} />
+                      <MaterialIcons name="remove-circle-outline" size={20} color={MUTED} />
                     </Pressable>
                   </View>
                 ))

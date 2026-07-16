@@ -3,6 +3,7 @@ import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from 
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -57,7 +58,7 @@ type Props = {
   existingEslemeler: MedInvoiceOpRow[];
   loadingEslemeler: boolean;
   onSaveEslemeDetail: (existingRow: MedInvoiceOpRow, form: EslemeDetailForm) => Promise<void>;
-  onDeleteEsleme: (id: number) => Promise<void>;
+  onDeleteEsleme: (id: number) => Promise<boolean>;
   savingDetail: boolean;
   deletingEsleme: boolean;
   invoices: MedInvoiceRow[];
@@ -68,6 +69,7 @@ type Props = {
   opDetail: import('./types').OpFullDetail | null;
   loadingOpDetail: boolean;
   onOpenOpDetail: () => void;
+  onEditAmeliyat: (opId: number) => void;
   onCloseOpDetail: () => void;
 };
 
@@ -102,6 +104,7 @@ export function FaturaEslemeSheet({
   opDetail,
   loadingOpDetail,
   onOpenOpDetail,
+  onEditAmeliyat,
   onCloseOpDetail,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -215,10 +218,31 @@ export function FaturaEslemeSheet({
     closeDetail();
   }
 
-  async function handleDeleteDetail() {
-    if (!detailEsleme) return;
-    await onDeleteEsleme(detailEsleme.Id);
-    closeDetail();
+  function promptUnlinkEsleme(e: MedInvoiceOpRow) {
+    if (deletingEsleme) return;
+    const doc = (e.InvoiceDocNo ?? '').trim() || `Eşleme #${e.Id}`;
+    Alert.alert(
+      'Eşlemeyi kaldır',
+      `"${doc}" faturası ile ameliyat arasındaki eşleme kaldırılacak. Emin misiniz?`,
+      [
+        { text: 'İptal', style: 'cancel' },
+        {
+          text: 'Kaldır',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              const ok = await onDeleteEsleme(e.Id);
+              if (ok && detailEsleme?.Id === e.Id) closeDetail();
+            })();
+          },
+        },
+      ]
+    );
+  }
+
+  function handleDeleteDetail() {
+    if (!detailEsleme || deletingEsleme) return;
+    promptUnlinkEsleme(detailEsleme);
   }
 
   function openDatePicker() {
@@ -256,43 +280,42 @@ export function FaturaEslemeSheet({
   }
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={handleRequestClose}>
+    <Modal transparent visible={visible} animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={handleRequestClose}>
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
+        <Pressable style={styles.backdrop} onPress={handleRequestClose} />
 
         <View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}>
           <View style={styles.handle} />
 
           {/* Header */}
           <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <MaterialIcons name="receipt-long" size={18} color={PRIMARY} />
-              <Text style={styles.headerTitle}>Ameliyat-Fatura Eşlemeleri</Text>
-            </View>
-            <View style={styles.headerActions}>
-              <Pressable
-                onPress={onSave}
-                disabled={saving}
-                style={[styles.headerBtn, styles.headerBtnPrimary]}
-                accessibilityRole="button"
-                accessibilityLabel="Kaydet">
-                {saving ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <MaterialIcons name="save" size={18} color="#FFFFFF" />
-                )}
-              </Pressable>
-              <Pressable
-                onPress={onClose}
-                style={[styles.headerBtn, styles.headerBtnGhost]}
-                accessibilityRole="button"
-                accessibilityLabel="Kapat">
-                <MaterialIcons name="close" size={18} color={MUTED} />
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={handleRequestClose}
+              style={styles.headerBackBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Geri">
+              <MaterialIcons name="arrow-back" size={20} color={PRIMARY} />
+            </Pressable>
+            <Text style={styles.headerTitleCenter} numberOfLines={2}>
+              Ameliyat-Fatura Eşlemeleri
+            </Text>
+            <Pressable
+              onPress={onSave}
+              disabled={saving}
+              style={[styles.headerSaveBtn, saving && styles.headerSaveBtnDisabled]}
+              accessibilityRole="button"
+              accessibilityLabel="Kaydet">
+              {saving ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.headerSaveBtnText}>Kaydet</Text>
+              )}
+            </Pressable>
           </View>
 
           <ScrollView
@@ -339,6 +362,15 @@ export function FaturaEslemeSheet({
                     <Text style={[styles.metaPillText, { color: PRIMARY }]}>Detayları gör</Text>
                   </View>
                 </View>
+                <Pressable
+                  onPress={() => onEditAmeliyat(ameliyat.opId)}
+                  style={styles.editAmeliyatBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ameliyat detayını düzenle">
+                  <MaterialIcons name="edit" size={16} color={PRIMARY} />
+                  <Text style={styles.editAmeliyatBtnText}>Ameliyatı Düzenle</Text>
+                  <MaterialIcons name="chevron-right" size={18} color={MUTED} />
+                </Pressable>
               </Pressable>
             ) : null}
 
@@ -373,39 +405,49 @@ export function FaturaEslemeSheet({
                     maximumFractionDigits: 2,
                   });
                   return (
-                    <Pressable
-                      key={e.Id}
-                      onPress={() => openDetail(e)}
-                      style={({ pressed }) => [styles.eslemeRow, pressed && styles.eslemeRowPressed]}>
-                      <View style={styles.eslemeRowLeft}>
-                        <View style={styles.eslemeDocNoRow}>
-                          <MaterialIcons name="receipt" size={13} color={PRIMARY} />
-                          <Text style={styles.eslemeDocNo} numberOfLines={1}>
-                            {e.InvoiceDocNo}
-                          </Text>
+                    <View key={e.Id} style={styles.eslemeRow}>
+                      <Pressable
+                        onPress={() => openDetail(e)}
+                        disabled={deletingEsleme}
+                        style={({ pressed }) => [
+                          styles.eslemeRowMain,
+                          pressed && styles.eslemeRowPressed,
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Eşleme detayı">
+                        <View style={styles.eslemeRowLeft}>
+                          <View style={styles.eslemeDocNoRow}>
+                            <MaterialIcons name="receipt" size={13} color={PRIMARY} />
+                            <Text style={styles.eslemeDocNo} numberOfLines={1}>
+                              {e.InvoiceDocNo}
+                            </Text>
+                          </View>
+                          {docDate ? (
+                            <Text style={styles.eslemeDate}>{formatTrShortDate(docDate)}</Text>
+                          ) : null}
                         </View>
-                        {docDate ? (
-                          <Text style={styles.eslemeDate}>
-                            {formatTrShortDate(docDate)}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <View style={styles.eslemeRowRight}>
-                        <View style={styles.eslemeAmountRow}>
-                          <Text style={styles.eslemeAmountLabel}>Tutar</Text>
-                          <Text style={styles.eslemeAmount}>
-                            {totalAmount} ₺
-                          </Text>
+                        <View style={styles.eslemeRowRight}>
+                          <View style={styles.eslemeAmountRow}>
+                            <Text style={styles.eslemeAmountLabel}>Tutar</Text>
+                            <Text style={styles.eslemeAmount}>{totalAmount} ₺</Text>
+                          </View>
+                          <View style={[styles.eslemeAmountRow, styles.eslemeExpenseRow]}>
+                            <Text style={styles.eslemeExpenseLabel}>Eşleşen</Text>
+                            <Text style={styles.eslemeExpense}>{expenseAmount} ₺</Text>
+                          </View>
                         </View>
-                        <View style={[styles.eslemeAmountRow, styles.eslemeExpenseRow]}>
-                          <Text style={styles.eslemeExpenseLabel}>Eşleşen</Text>
-                          <Text style={styles.eslemeExpense}>
-                            {expenseAmount} ₺
-                          </Text>
-                        </View>
-                      </View>
-                      <MaterialIcons name="chevron-right" size={16} color={MUTED} />
-                    </Pressable>
+                        <MaterialIcons name="chevron-right" size={16} color={MUTED} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => promptUnlinkEsleme(e)}
+                        disabled={deletingEsleme}
+                        style={[styles.eslemeUnlinkBtn, deletingEsleme && styles.eslemeUnlinkBtnDimmed]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Eşlemeyi kaldır"
+                        hitSlop={8}>
+                        <MaterialIcons name="delete-outline" size={20} color="#DC2626" />
+                      </Pressable>
+                    </View>
                   );
                 })}
               </View>
@@ -621,13 +663,13 @@ export function FaturaEslemeSheet({
                       const next = parseIsoDateInputLocal(v);
                       if (next) setFaturaForm((p) => ({ ...p, belgeTarihi: next }));
                     }}
-                    placeholder="YYYY-MM-DD"
+                    placeholder="GG-AA-YYYY"
                     placeholderTextColor={MUTED}
                     style={styles.input}
                     autoCapitalize="none"
                     autoCorrect={false}
                   />
-                  <Text style={styles.webDateHint}>Format: YYYY-MM-DD</Text>
+                  <Text style={styles.webDateHint}>Format: GG-AA-YYYY</Text>
                 </View>
               ) : (
                 <View style={{ alignItems: 'center', width: '100%' }}>
@@ -673,7 +715,7 @@ export function FaturaEslemeSheet({
                 />
                 {hastaneQuery.length > 0 ? (
                   <Pressable onPress={() => setHastaneQuery('')} accessibilityRole="button">
-                    <MaterialIcons name="close" size={16} color={MUTED} />
+                    <MaterialIcons name="backspace" size={16} color={MUTED} />
                   </Pressable>
                 ) : null}
               </View>
@@ -954,7 +996,7 @@ export function FaturaEslemeSheet({
                           const next = parseIsoDateInputLocal(v);
                           if (next) setDetailForm((p) => ({ ...p, belgeTarihi: next }));
                         }}
-                        placeholder="YYYY-MM-DD"
+                        placeholder="GG-AA-YYYY"
                         placeholderTextColor={MUTED}
                         style={styles.input}
                         autoCapitalize="none"
@@ -1001,7 +1043,7 @@ export function FaturaEslemeSheet({
                     />
                     {detailHastaneQuery.length > 0 ? (
                       <Pressable onPress={() => setDetailHastaneQuery('')} accessibilityRole="button">
-                        <MaterialIcons name="close" size={16} color={MUTED} />
+                        <MaterialIcons name="backspace" size={16} color={MUTED} />
                       </Pressable>
                     ) : null}
                   </View>
@@ -1081,7 +1123,7 @@ export function FaturaEslemeSheet({
                 />
                 {invoiceQuery.length > 0 ? (
                   <Pressable onPress={() => setInvoiceQuery('')} accessibilityRole="button">
-                    <MaterialIcons name="close" size={16} color={MUTED} />
+                    <MaterialIcons name="backspace" size={16} color={MUTED} />
                   </Pressable>
                 ) : null}
               </View>
@@ -1204,14 +1246,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingBottom: 14,
+    gap: 8,
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  headerTitle: { color: TEXT, fontSize: 16, fontWeight: '900' },
-  headerActions: { flexDirection: 'row', gap: 8 },
+  headerBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EEF2FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitleCenter: {
+    flex: 1,
+    color: TEXT,
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'center',
+    minWidth: 0,
+  },
+  headerSaveBtn: {
+    minWidth: 72,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: PRIMARY,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerSaveBtnDisabled: { opacity: 0.55 },
+  headerSaveBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
   headerBtn: {
     width: 38,
     height: 38,
@@ -1220,7 +1287,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerBtnPrimary: { backgroundColor: PRIMARY },
-  headerBtnGhost: { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: BORDER },
   // Body
   body: { flex: 1 },
   bodyContent: { paddingHorizontal: 16, paddingTop: 16, gap: 14 },
@@ -1237,6 +1303,19 @@ const styles = StyleSheet.create({
   infoCardTitle: { color: TEXT, fontSize: 15, fontWeight: '900', flex: 1 },
   infoCardSub: { color: MUTED, fontSize: 12, fontWeight: '600', paddingLeft: 21 },
   infoCardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, paddingLeft: 21 },
+  editAmeliyatBtn: {
+    marginTop: 10,
+    minHeight: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  editAmeliyatBtnText: { flex: 1, color: PRIMARY, fontSize: 13, fontWeight: '900' },
   metaPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1535,13 +1614,32 @@ const styles = StyleSheet.create({
   eslemeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 12,
     borderBottomWidth: 1,
     borderBottomColor: SUCCESS_BORDER,
   },
+  eslemeRowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingLeft: 14,
+    paddingVertical: 12,
+    paddingRight: 4,
+    minWidth: 0,
+  },
+  eslemeUnlinkBtn: {
+    width: 44,
+    height: 44,
+    marginRight: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  eslemeUnlinkBtnDimmed: { opacity: 0.45 },
   eslemeRowLeft: { flex: 1, gap: 4 },
   eslemeDocNoRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   eslemeDocNo: { color: TEXT, fontSize: 13, fontWeight: '800', flex: 1 },

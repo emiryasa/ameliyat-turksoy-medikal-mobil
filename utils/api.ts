@@ -2,6 +2,7 @@ export const API_BASE_URL = 'http://ameliyat.turksoymedikal.com';
 
 type ApiConfig = {
   getToken?: () => string | null | undefined;
+  getCompanyId?: () => number | null | undefined;
   /** Called once per session-expiry burst; `message` is from the API when available. */
   onUnauthorized?: (message: string) => void | Promise<void>;
 };
@@ -15,6 +16,10 @@ let unauthorizedTriggered = false;
 
 export function getApiToken() {
   return apiConfig.getToken?.() ?? null;
+}
+
+export function getApiCompanyId() {
+  return apiConfig.getCompanyId?.() ?? null;
 }
 
 export function configureApi(next: ApiConfig) {
@@ -33,6 +38,21 @@ function isApiSessionExpiredBody(json: unknown): boolean {
   return o.ErrorId === 401 && o.Succeded === false;
 }
 
+function apiErrorMessage(json: unknown, fallback: string): string {
+  if (typeof json === 'object' && json !== null) {
+    const body = json as {
+      Message?: unknown;
+      message?: unknown;
+      Error?: unknown;
+      error?: unknown;
+    };
+    for (const value of [body.Message, body.message, body.Error, body.error]) {
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  }
+  return fallback;
+}
+
 async function rejectAsUnauthorized(message: string) {
   if (!unauthorizedTriggered) {
     unauthorizedTriggered = true;
@@ -45,6 +65,39 @@ function withRand(url: URL) {
   const rand = Math.floor(Date.now() + Math.random() * 1_000_000_000);
   url.searchParams.set('rand', String(rand));
   return url;
+}
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function usesCompanyContext(path: string): boolean {
+  const normalized = path.toLowerCase();
+  return !normalized.startsWith('/api/account/') && !normalized.startsWith('/api/web/');
+}
+
+/**
+ * Şirket kapsamlı JSON isteklerine CompanyId'yi doğru seviyede ekler.
+ * Liste/arama payload'larında üst seviye, kayıt payload'larında Body içi kullanılır.
+ */
+function withCompanyId(path: string, body: unknown): unknown {
+  const companyId = apiConfig.getCompanyId?.();
+  if (!companyId || !usesCompanyContext(path) || !isJsonObject(body)) return body;
+
+  if (isJsonObject(body.Body)) {
+    return {
+      ...body,
+      Body: {
+        ...body.Body,
+        CompanyId: companyId,
+      },
+    };
+  }
+
+  return {
+    ...body,
+    CompanyId: companyId,
+  };
 }
 
 export async function apiPostJson<TResponse>(
@@ -70,14 +123,30 @@ export async function apiGetJson<TResponse>(
   return apiJson<TResponse>('GET', path, undefined, init);
 }
 
+export async function apiDeleteJson<TResponse>(
+  path: string,
+  init?: Omit<RequestInit, 'method' | 'body'>
+): Promise<TResponse> {
+  return apiJson<TResponse>('DELETE', path, undefined, init);
+}
+
 async function apiJson<TResponse>(
-  method: 'POST' | 'PUT' | 'GET',
+  method: 'POST' | 'PUT' | 'GET' | 'DELETE',
   path: string,
   body: unknown | undefined,
   init?: Omit<RequestInit, 'method' | 'body'>
 ): Promise<TResponse> {
   const url = withRand(new URL(path, API_BASE_URL));
   const token = apiConfig.getToken?.();
+  const companyId = apiConfig.getCompanyId?.();
+  if (
+    companyId &&
+    usesCompanyContext(path) &&
+    (method === 'GET' || method === 'DELETE' || !isJsonObject(body))
+  ) {
+    url.searchParams.set('CompanyId', String(companyId));
+  }
+  const requestBody = withCompanyId(path, body);
 
   const res = await fetch(url.toString(), {
     ...init,
@@ -87,7 +156,7 @@ async function apiJson<TResponse>(
       ...(token ? { Authorization: `Bearer ${token}` } : null),
       ...(init?.headers ?? {}),
     },
-    ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
+    ...(method === 'GET' ? {} : { body: JSON.stringify(requestBody) }),
   });
 
   const text = await res.text();
@@ -106,8 +175,8 @@ async function apiJson<TResponse>(
           : '';
       await rejectAsUnauthorized(fromBody || 'Oturum süresi doldu. Lütfen tekrar giriş yapın.');
     }
-    const msg = typeof json === 'object' && json && 'message' in json ? String((json as any).message) : res.statusText;
-    throw new Error(msg || 'İstek başarısız.');
+    const fallback = res.statusText?.trim() || `İstek başarısız (${res.status}).`;
+    throw new Error(apiErrorMessage(json, fallback));
   }
 
   if (isApiSessionExpiredBody(json)) {

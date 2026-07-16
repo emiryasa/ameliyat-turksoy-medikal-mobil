@@ -49,6 +49,7 @@ export default function MedikalDoktorlar() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   } = useMedikalDoktorlar();
 
   function closeSheet() {
@@ -77,7 +78,7 @@ export default function MedikalDoktorlar() {
                   style={styles.clearFiltersBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Filtreleri temizle">
-                  <MaterialIcons name="close" size={18} color={PRIMARY} />
+                  <MaterialIcons name="replay" size={18} color={PRIMARY} />
                 </Pressable>
               ) : null}
               <Pressable
@@ -173,6 +174,7 @@ export default function MedikalDoktorlar() {
           if (creating) addRow(row);
           else patchRow(row);
         }}
+        onDeleted={removeRow}
       />
     </SafeAreaView>
   );

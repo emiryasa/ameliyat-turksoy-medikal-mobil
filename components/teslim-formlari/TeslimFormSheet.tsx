@@ -1,11 +1,13 @@
 import type { MedInvoiceRow } from '@/components/ameliyat-esleme/types';
 import { formatIsoDateInputLocal, parseIsoDateInputLocal } from '@/components/ameliyat-esleme/utils';
+import { EditableSheetHeaderTrailing } from '@/components/common/EditableSheetHeaderTrailing';
 import { formatTrShortDate } from '@/components/ameliyat-operasyon/utils';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -42,6 +44,8 @@ type Props = {
   setMasterForm: React.Dispatch<React.SetStateAction<import('./types').TeslimMasterForm>>;
   onSaveMaster: () => void;
   savingMaster: boolean;
+  deletingMaster: boolean;
+  onDeleteMaster: () => void;
   deliveryLines: MedDeliveryDApiRow[];
   loadingLines: boolean;
   invoices: MedInvoiceRow[];
@@ -72,6 +76,8 @@ export function TeslimFormSheet({
   setMasterForm,
   onSaveMaster,
   savingMaster,
+  deletingMaster,
+  onDeleteMaster,
   deliveryLines,
   loadingLines,
   invoices,
@@ -118,6 +124,21 @@ export function TeslimFormSheet({
     return (inv.DocNo ?? '').toLowerCase().includes(q);
   });
 
+  function promptDeleteMaster() {
+    if (!selected) return;
+    const label =
+      [masterForm.consigner.trim(), masterForm.consignee.trim()].filter(Boolean).join(' · ') ||
+      `Kayıt #${selected.id}`;
+    Alert.alert(
+      'Kaydı sil',
+      `"${label}" teslim formu kalıcı olarak silinecek. Emin misiniz?`,
+      [
+        { text: 'İptal', style: 'cancel' },
+        { text: 'Sil', style: 'destructive', onPress: () => void onDeleteMaster() },
+      ]
+    );
+  }
+
   function handleRequestClose() {
     if (invoiceOverlay) {
       setInvoiceOverlay(null);
@@ -135,43 +156,36 @@ export function TeslimFormSheet({
   }
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={handleRequestClose}>
+    <Modal transparent visible={visible} animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={handleRequestClose}>
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable style={styles.backdrop} onPress={handleRequestClose} />
 
         <View style={[styles.sheet, { paddingBottom: 12 + insets.bottom }]}>
           <View style={styles.handle} />
 
           <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <MaterialIcons name="local-shipping" size={18} color={PRIMARY} />
-              <Text style={styles.headerTitle} numberOfLines={1}>
-                Teslim Formları
-              </Text>
-            </View>
-            <View style={styles.headerActions}>
-              <Pressable
-                onPress={onSaveMaster}
-                disabled={savingMaster || !selected}
-                style={[styles.headerBtn, styles.headerBtnPrimary]}
-                accessibilityRole="button"
-                accessibilityLabel="Kaydet">
-                {savingMaster ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <MaterialIcons name="save" size={18} color="#FFFFFF" />
-                )}
-              </Pressable>
-              <Pressable
-                onPress={handleRequestClose}
-                style={[styles.headerBtn, styles.headerBtnGhost]}
-                accessibilityRole="button"
-                accessibilityLabel="Kapat">
-                <MaterialIcons name="close" size={18} color={MUTED} />
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={handleRequestClose}
+              style={styles.headerBackBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Geri">
+              <MaterialIcons name="arrow-back" size={20} color={PRIMARY} />
+            </Pressable>
+            <Text style={styles.headerTitleCenter} numberOfLines={1}>
+              Teslim formu
+            </Text>
+            <EditableSheetHeaderTrailing
+              showDelete={!!selected}
+              saving={savingMaster}
+              deleting={deletingMaster}
+              saveDisabled={!selected}
+              onPressDelete={promptDeleteMaster}
+              onPressSave={onSaveMaster}
+            />
           </View>
 
           <ScrollView
@@ -350,7 +364,7 @@ export function TeslimFormSheet({
                       const next = parseIsoDateInputLocal(v);
                       if (next) setMasterForm((p) => ({ ...p, docDate: next }));
                     }}
-                    placeholder="YYYY-MM-DD"
+                    placeholder="GG-AA-YYYY"
                     placeholderTextColor={MUTED}
                     style={styles.input}
                     autoCapitalize="none"
@@ -457,7 +471,7 @@ export function TeslimFormSheet({
                 />
                 {invoiceQuery.length > 0 ? (
                   <Pressable onPress={() => setInvoiceQuery('')} accessibilityRole="button">
-                    <MaterialIcons name="close" size={16} color={MUTED} />
+                    <MaterialIcons name="backspace" size={16} color={MUTED} />
                   </Pressable>
                 ) : null}
               </View>
@@ -543,23 +557,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingBottom: 14,
+    gap: 8,
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  headerTitle: { color: TEXT, fontSize: 16, fontWeight: '900', flex: 1 },
-  headerActions: { flexDirection: 'row', gap: 8 },
-  headerBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  headerBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerBtnPrimary: { backgroundColor: PRIMARY },
-  headerBtnGhost: { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: BORDER },
+  headerTitleCenter: {
+    flex: 1,
+    color: TEXT,
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'center',
+    minWidth: 0,
+  },
   headerBtnSm: {
     width: 36,
     height: 36,
@@ -568,6 +587,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerBtnDanger: { backgroundColor: '#EF4444' },
+  headerBtnPrimary: { backgroundColor: PRIMARY },
   body: { flex: 1 },
   bodyContent: { paddingHorizontal: 16, paddingTop: 16, gap: 14, paddingBottom: 24 },
   infoCard: {

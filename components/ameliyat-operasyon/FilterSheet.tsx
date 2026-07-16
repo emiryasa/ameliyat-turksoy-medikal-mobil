@@ -63,10 +63,12 @@ export function FilterSheet({
   }
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal transparent visible={visible} animationType="slide"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>
@@ -147,7 +149,7 @@ export function FilterSheet({
             </Pressable>
           </View>
 
-          <Text style={styles.sectionHeader}>Operasyon Öncesi Not</Text>
+          <Text style={styles.sectionHeader}>Operasyon Not</Text>
           <TextInput
             value={filterDraft.preOpNotes}
             onChangeText={(v) => setFilterDraft((p) => ({ ...p, preOpNotes: v }))}
@@ -207,13 +209,13 @@ export function FilterSheet({
                     const next = parseIsoDateInput(v);
                     if (next) setFilterDateDraft((p) => (p ? { ...p, value: next } : p));
                   }}
-                  placeholder="YYYY-MM-DD"
+                  placeholder="GG-AA-YYYY"
                   placeholderTextColor={MUTED}
                   style={styles.input}
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
-                <Text style={styles.webDateHint}>Format: YYYY-MM-DD</Text>
+                <Text style={styles.webDateHint}>Format: GG-AA-YYYY</Text>
               </View>
             ) : (
               <View style={{ alignItems: 'center', width: '100%' }}>

@@ -79,14 +79,18 @@ export function DetailEditOverlay({
   return (
     <KeyboardAvoidingView
       style={styles.overlayPanel}
-      behavior={Platform.select({ ios: 'padding', android: 'height' })}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}>
       <View style={styles.overlayHeader}>
-        <Pressable onPress={onClose} style={styles.overlayBackBtn} accessibilityRole="button">
+        <Pressable onPress={onClose} style={styles.overlayBackBtn} accessibilityRole="button" accessibilityLabel="Geri">
           <MaterialIcons name="arrow-back" size={20} color={PRIMARY} />
         </Pressable>
-        <Text style={styles.overlayTitle}>Detay Düzenleme</Text>
-        <View style={{ width: 36 }} />
+        <Text style={styles.overlayTitle} numberOfLines={1}>
+          Detay Düzenleme
+        </Text>
+        <Pressable onPress={onSave} style={styles.headerSaveBtn} accessibilityRole="button" accessibilityLabel="Kaydet">
+          <Text style={styles.headerSaveBtnText}>Kaydet</Text>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -100,7 +104,7 @@ export function DetailEditOverlay({
             <View style={styles.chip}>
               <Text style={styles.chipText}>{detailDraft.itemTypeName}</Text>
               <Pressable onPress={() => setDetailDraft((p) => p ? { ...p, itemTypeId: null, itemTypeName: '' } : p)}>
-                <MaterialIcons name="close" size={14} color={PRIMARY} />
+                <MaterialIcons name="remove" size={14} color={PRIMARY} />
               </Pressable>
             </View>
           ) : (
@@ -138,7 +142,7 @@ export function DetailEditOverlay({
               <Pressable
                 onPress={() => setDetailDraft((p) => p ? { ...p, localImages: p.localImages.filter((_, i) => i !== idx) } : p)}
                 style={styles.photoRemoveBtn}>
-                <MaterialIcons name="close" size={14} color="#fff" />
+                <MaterialIcons name="remove" size={14} color="#fff" />
               </Pressable>
             </View>
           ))}
@@ -160,7 +164,7 @@ export function DetailEditOverlay({
               <Pressable
                 onPress={() => setDetailDraft((p) => p ? { ...p, images: p.images.filter((_, i) => i !== idx) } : p)}
                 style={styles.photoRemoveBtn}>
-                <MaterialIcons name="close" size={14} color="#fff" />
+                <MaterialIcons name="remove" size={14} color="#fff" />
               </Pressable>
             </View>
           ))}
@@ -172,23 +176,21 @@ export function DetailEditOverlay({
           </Pressable>
         </View>
 
-        <View style={styles.sheetActions}>
-          <Pressable onPress={onSave} style={[styles.sheetBtn, styles.sheetBtnPrimary]}>
-            <MaterialIcons name="edit" size={16} color="#fff" />
-            <Text style={[styles.sheetBtnPrimaryText, { marginLeft: 4 }]}>Kaydet</Text>
+        {detailEdit !== 'new' ? (
+          <Pressable
+            onPress={() => onDelete((detailEdit as DetailItem).localId)}
+            style={styles.detailDeleteBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Kaydı sil">
+            <MaterialIcons name="delete-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.detailDeleteBtnText}>Kaydı sil</Text>
           </Pressable>
-          {detailEdit !== 'new' ? (
-            <Pressable
-              onPress={() => onDelete((detailEdit as DetailItem).localId)}
-              style={[styles.sheetBtn, { backgroundColor: '#DC2626' }]}>
-              <MaterialIcons name="delete" size={16} color="#fff" />
-              <Text style={[styles.sheetBtnPrimaryText, { marginLeft: 4 }]}>Kaydı sil</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        ) : null}
       </ScrollView>
 
-      <Modal transparent visible={!!previewUri} animationType="fade" onRequestClose={() => setPreviewUri(null)}>
+      <Modal transparent visible={!!previewUri} animationType="fade"
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'} onRequestClose={() => setPreviewUri(null)}>
         <View style={styles.previewRoot}>
           <BlurView intensity={36} tint="dark" style={StyleSheet.absoluteFill} />
           <Pressable style={styles.previewBackdrop} onPress={() => setPreviewUri(null)}>
@@ -219,8 +221,8 @@ const styles = StyleSheet.create({
   overlayHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    gap: 8,
+    paddingHorizontal: 12,
     paddingTop: 16,
     paddingBottom: 14,
     backgroundColor: CARD,
@@ -235,7 +237,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  overlayTitle: { color: TEXT, fontSize: 17, fontWeight: '900', flex: 1, textAlign: 'center' },
+  overlayTitle: { color: TEXT, fontSize: 16, fontWeight: '900', flex: 1, textAlign: 'center', minWidth: 0 },
+  headerSaveBtn: {
+    minWidth: 72,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: PRIMARY,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerSaveBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
   form: { flexGrow: 0 },
   detailFormContent: { gap: 10, paddingBottom: 24, paddingHorizontal: 16 },
   sectionHeader: { marginTop: 6, color: TEXT, fontSize: 13, fontWeight: '900' },
@@ -326,8 +338,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   previewImage: { width: '100%', height: '100%' },
-  sheetActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  sheetBtn: { flex: 1, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
-  sheetBtnPrimary: { backgroundColor: PRIMARY },
-  sheetBtnPrimaryText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
+  detailDeleteBtn: {
+    marginTop: 12,
+    minHeight: 46,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#DC2626',
+  },
+  detailDeleteBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
 });

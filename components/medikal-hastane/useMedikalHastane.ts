@@ -201,6 +201,10 @@ export function useMedikalHastane() {
     });
   }
 
+  function removeRow(id: number) {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+  }
+
   return {
     rows,
     loading,
@@ -218,5 +222,6 @@ export function useMedikalHastane() {
     onEndReached,
     patchRow,
     addRow,
+    removeRow,
   };
 }

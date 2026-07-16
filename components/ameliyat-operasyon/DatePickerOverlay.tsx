@@ -69,13 +69,13 @@ export function DatePickerOverlay({ formPicker, setFormPicker, onConfirm }: Prop
                   const next = parseIsoDateInput(v);
                   if (next) setFormPicker((p) => (p ? { ...p, value: next } : p));
                 }}
-                placeholder="YYYY-MM-DD"
+                placeholder="GG-AA-YYYY"
                 placeholderTextColor={MUTED}
                 style={styles.input}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
-              <Text style={styles.webDateHint}>Format: YYYY-MM-DD</Text>
+              <Text style={styles.webDateHint}>Format: GG-AA-YYYY</Text>
             </>
           )}
         </View>
